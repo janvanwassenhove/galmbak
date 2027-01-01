@@ -8,7 +8,7 @@ interface Bridge {
 }
 /** Present in the installed app only, not in a browser tab. */
 const bridge = (window as unknown as { mitysing?: Bridge }).mitysing
-const RELEASES = 'https://github.com/janvanwassenhove/galmbak/releases/latest'
+const RELEASES = `https://github.com/janvanwassenhove/${import.meta.env.VITE_REPO ?? 'galmbak'}/releases/latest`
 
 let state: State | null = null
 let tell = (_: State) => {}

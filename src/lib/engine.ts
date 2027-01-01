@@ -9,7 +9,7 @@ export const MAX_SCORE = 10000
 
 /** What a mic hears in one frame. `midi` is null for a voice without a clear tone. */
 export interface Heard { voiced: boolean; midi: number | null }
-export interface Segment { t0: number; t1: number; midi: number; ok: boolean }
+export interface Segment { t0: number; t1: number; midi: number; ok: boolean; note: number }
 
 const weight = (n: Note) => n.type === 'freestyle' ? 0 : n.d * (n.type === 'golden' ? 2 : 1)
 
@@ -27,6 +27,8 @@ export class Singer {
   readonly hit: Float64Array
   segments: Segment[] = []
   score = 0
+  /** Good lines in a row. Only for show: it scores nothing. */
+  streak = 0
   lastLine: { index: number; quality: number } | null = null
   private readonly total: number
   private readonly lineOf: number[] = []
@@ -62,8 +64,8 @@ export class Singer {
         if (h.voiced) {
           const midi = n.pitch === null ? 0 : h.midi === null ? n.pitch : fold(h.midi, n.pitch)
           const last = this.segments[this.segments.length - 1]
-          if (last && last.ok === ok && Math.abs(last.midi - midi) < 0.6 && a - last.t1 < 0.05) last.t1 = b
-          else this.segments.push({ t0: a, t1: b, midi, ok })
+          if (last && last.note === i && last.ok === ok && Math.abs(last.midi - midi) < 0.6 && a - last.t1 < 0.05) last.t1 = b
+          else this.segments.push({ t0: a, t1: b, midi, ok, note: i })
         }
       }
     }
@@ -72,6 +74,7 @@ export class Singer {
       if (to < end.t + end.d) break
       const quality = this.quality(this.judged)
       this.bonus += quality >= 0.9 ? 1 : quality >= 0.6 ? 0.5 : 0
+      this.streak = quality >= 0.8 ? this.streak + 1 : 0
       this.lastLine = { index: this.judged++, quality }
     }
     let sum = 0

@@ -45,7 +45,7 @@ async function boot() {
 
   win = new BrowserWindow({
     width: 1440, height: 900, minWidth: 900, minHeight: 600, show: !SMOKE,
-    backgroundColor: '#122b26', title: 'mITySing', icon: path.join(__dirname, '..', 'build', 'icon.png'),
+    backgroundColor: '#070a18', title: 'mITySing', icon: path.join(__dirname, '..', 'build', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), autoplayPolicy: 'no-user-gesture-required', backgroundThrottling: false },
   })
   win.removeMenu()

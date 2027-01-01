@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Cover } from '../Art'
 import { drawStage } from '../lib/draw'
 import { openMedia, type Media } from '../lib/media'
 import { median, openMics } from '../lib/mics'
@@ -160,7 +161,7 @@ function Record({ song, settings, job, onSave, onBack }: { song: Song; settings:
   return (
     <div className="stage">
       <div className="stage-top single"><div className={`screen ${song.source?.kind}`}><div className="host" ref={host} />
-        {song.source?.kind !== 'youtube' && <div className="title-card"><h2>{song.title}</h2></div>}</div></div>
+        {song.source?.kind !== 'youtube' && <div className="title-card"><Cover song={song} big /><h2>{song.title}</h2></div>}</div></div>
       {job === 'melody' ? <canvas className="notes" ref={canvas} /> : (
         <div className="tap" data-testid="tap" onPointerDown={down} onPointerUp={up}>
           <p className="tap-line">{track[line].map((n, i) => {

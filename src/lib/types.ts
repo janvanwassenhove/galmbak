@@ -33,4 +33,4 @@ export interface Player { name: string; color: string; mic: number }
 
 export type Mode = 'classic' | 'blind' | 'memory' | 'pass' | 'race' | 'coop'
 
-export const COLORS = ['#ff6a45', '#4cc9f0', '#ffc233', '#ff8fc7']
+export const COLORS = ['#ff5d3b', '#3fd0ff', '#ffc940', '#ff7ac6']

@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { drawStage, lineAt, type Group } from '../lib/draw'
-import { MODES, praise, RACE_TARGET, shorten, Singer, trackEnd, type Heard } from '../lib/engine'
+import { setEnergy, setMood } from '../lib/backdrop'
+import { drawStage, lineAt, type Group, type Lane } from '../lib/draw'
+import { Cover } from '../Art'
+import { MAX_SCORE, MODES, praise, RACE_TARGET, shorten, Singer, trackEnd, type Heard } from '../lib/engine'
+import { Particles } from '../lib/fx'
 import { openMedia, type Media } from '../lib/media'
 import { openMics, type MicSet } from '../lib/mics'
 import { gateOf, saveSong, type Settings } from '../lib/store'
@@ -19,6 +22,7 @@ const SILENT: Heard = { voiced: false, midi: null }
 export function Stage({ song, acts, mode, short, settings, onDone, onQuit }: Props) {
   const host = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null)
   const scoreEls = useRef<(HTMLElement | null)[]>([]), praiseEls = useRef<(HTMLElement | null)[]>([])
+  const cardEls = useRef<(HTMLElement | null)[]>([])
   const media = useRef<Media | null>(null)
   const offset = useRef(song.offset)
   const [error, setError] = useState(''), [noMic, setNoMic] = useState(false)
@@ -36,6 +40,10 @@ export function Stage({ song, acts, mode, short, settings, onDone, onQuit }: Pro
       const lanes = acts.flatMap((a, i) => i % tracks.length === ti ? [{ singer: singers[i], color: a.color, names: a.names }] : [])
       return lanes.length ? [{ track, lanes }] : []
     })
+    const lanes: Lane[] = singers.map(s => groups.flatMap(g => g.lanes).find(l => l.singer === s)!)
+    const particles = new Particles(), shown = acts.map(() => 0)
+    let clock = performance.now(), energy = 0.3
+    setMood(acts[0].color, acts[1]?.color ?? '#ffc940', 0.3)
     const end = Math.max(...groups.map(g => trackEnd(g.track))) + 1.2
     setError('')
     void (async () => {
@@ -50,6 +58,8 @@ export function Stage({ song, acts, mode, short, settings, onDone, onQuit }: Pro
         const frame = () => {
           if (stop) return
           raf = requestAnimationFrame(frame)
+          const ms = performance.now(), dt = Math.min(0.1, (ms - clock) / 1000)
+          clock = ms
           const t = m.time() - offset.current
           const on = m.playing()
           if (on) setWaiting(false)
@@ -60,17 +70,32 @@ export function Stage({ song, acts, mode, short, settings, onDone, onQuit }: Pro
           singers.forEach((s, i) => {
             if (on && prev >= 0) s.update(prev, sung, heard[i], together)
             const el = scoreEls.current[i]
-            if (el) el.textContent = String(s.score)
+            // The counter rolls towards the real score instead of jumping.
+            shown[i] = s.score - shown[i] < 3 ? s.score : shown[i] + (s.score - shown[i]) * Math.min(1, dt * 7)
+            if (el) el.textContent = String(Math.round(shown[i]))
+            const card = cardEls.current[i], level = mics?.mics[i].level ?? 0
+            lanes[i].live = mics ? { level, midi: heard[i].midi, at: sung } : undefined
+            if (card) {
+              card.style.setProperty('--score', String(s.score / MAX_SCORE))
+              card.style.setProperty('--level', Math.min(1, Math.sqrt(level) * 1.6).toFixed(2))
+              card.classList.toggle('leads', acts.length > 1 && s.score > 0 && singers.every(o => o === s || o.score < s.score))
+            }
             const p = praiseEls.current[i]
             if (p && s.lastLine && s.lastLine.index !== seen[i] && mics) {
               seen[i] = s.lastLine.index
-              p.textContent = praise(s.lastLine.quality)
+              p.textContent = s.streak > 2 ? `${s.streak} op rij!` : praise(s.lastLine.quality)
+              const c = canvas.current!
+              if (s.lastLine.quality >= 0.8) for (let k = 0; k < 4; k++) particles.spark(c.clientWidth * (0.2 + k * 0.2), c.clientHeight * 0.3, acts[i].color, 9, 190)
+              if (s.lastLine.quality >= 0.8) energy = 1
               p.getAnimations().forEach(a => a.cancel())
               p.animate([{ opacity: 0, transform: 'scale(.7)' }, { opacity: 1, transform: 'scale(1)', offset: 0.15 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }], 1500)
             }
           })
           prev = sung
-          drawStage(canvas.current!, groups, t, mode)
+          const loud = on ? heard.some((h, i) => h.midi !== null && singers[i].noteAt(sung) >= 0) : false
+          energy += ((loud ? 0.65 : on ? 0.35 : 0.15) - energy) * Math.min(1, dt * 1.5)
+          setEnergy(energy)
+          drawStage(canvas.current!, groups, t, mode, { particles, dt })
           const race = mode === 'race' && singers.some(s => s.score >= RACE_TARGET)
           if (race || m.ended() || sung > end) { stop = true; done.current(singers.map(s => s.score)) }
         }
@@ -111,9 +136,10 @@ export function Stage({ song, acts, mode, short, settings, onDone, onQuit }: Pro
   useEffect(() => { if (note) { const t = setTimeout(() => setNote(''), 1500); return () => clearTimeout(t) } }, [note])
 
   const side = (right: boolean) => acts.map((a, i) => (i % 2 === 1) === right && (
-    <div className="act" key={i} style={{ '--c': a.color } as React.CSSProperties}>
+    <div className="act" key={i} ref={e => { cardEls.current[i] = e }} style={{ '--c': a.color } as React.CSSProperties}>
       <span className="act-name">{a.label}</span>
       <b className="act-score" data-testid={`score-${i}`} ref={e => { scoreEls.current[i] = e }}>0</b>
+      <span className="act-bar" /><span className="act-level" />
       <span className="act-praise" ref={e => { praiseEls.current[i] = e }} />
     </div>
   ))
@@ -124,7 +150,7 @@ export function Stage({ song, acts, mode, short, settings, onDone, onQuit }: Pro
         <div className="acts">{side(false)}</div>
         <div className={`screen ${song.source?.kind ?? ''}`}>
           <div className="host" ref={host} />
-          {song.source?.kind !== 'youtube' && <div className="title-card"><h2>{song.title}</h2><p>{song.artist}</p></div>}
+          {song.source?.kind !== 'youtube' && <div className="title-card"><Cover song={song} big /><h2>{song.title}</h2><p>{song.artist}</p></div>}
         </div>
         <div className="acts right">{side(true)}</div>
       </div>

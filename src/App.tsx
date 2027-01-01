@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { HOUSE, setMood, startBackdrop } from './lib/backdrop'
 import { addHighScores, loadSettings, loadSongs, saveSettings, type Settings } from './lib/store'
+import { MAX_SCORE, RACE_TARGET } from './lib/engine'
 import type { Mode, Song } from './lib/types'
 import { DesktopButtons, UpdateBanner } from './Desktop'
 import { AddSong } from './screens/AddSong'
@@ -15,11 +17,18 @@ type View = { at: 'songs' } | { at: 'party' } | { at: 'mics' } | { at: 'add' } |
   | { at: 'sing'; gig: Gig } | { at: 'result'; gig: Gig; scores: number[] }
 
 export function App() {
+  const lights = useRef<HTMLCanvasElement>(null)
+  useEffect(() => startBackdrop(lights.current!), [])
+  return <><canvas className="lights" ref={lights} aria-hidden /><Screens /></>
+}
+
+function Screens() {
   const [view, setView] = useState<View>({ at: 'songs' })
   const [songs, setSongs] = useState<Song[]>([]), [failed, setFailed] = useState('')
   const [settings, setSettings] = useState<Settings>(loadSettings)
   const refresh = useCallback(() => loadSongs().then(setSongs, e => setFailed(`De nummers laden niet: ${e}`)), [])
   useEffect(() => { void refresh() }, [refresh])
+  useEffect(() => { if (view.at !== 'sing' && view.at !== 'result' && view.at !== 'party') setMood(...HOUSE) }, [view.at])
   const change = (s: Settings) => { setSettings(s); saveSettings(s) }
   const home = () => { void refresh(); setView({ at: 'songs' }) }
   const full = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()
@@ -43,15 +52,15 @@ export function App() {
       </nav>
       <UpdateBanner />
       {failed && <p className="hint warn">{failed}</p>}
-      {view.at === 'songs' && <Library songs={songs} settings={settings} onSettings={change} onAdd={() => setView({ at: 'add' })}
+      {view.at === 'songs' && <Library songs={songs} settings={settings} onSettings={change} onAdd={() => setView({ at: 'add' })} onMics={() => setView({ at: 'mics' })}
         onEdit={song => setView({ at: 'edit', song, tap: false })} onSing={(song, acts, mode, short) => setView({ at: 'sing', gig: { song, acts, mode, short } })} />}
       {view.at === 'party' && <Party songs={songs} settings={settings} onExit={home} />}
       {view.at === 'mics' && <Mics settings={settings} onSettings={change} />}
       {view.at === 'add' && <AddSong onBack={home} onImported={() => void refresh()} onSaved={(song, tap) => setView({ at: 'edit', song, tap })} />}
       {view.at === 'edit' && <EditSong song={view.song} settings={settings} tapFirst={view.tap} onBack={home}
         onChange={song => setView(v => v.at === 'edit' ? { ...v, song, tap: v.tap && song.tracks === v.song.tracks } : v)}
-        onTry={song => setView({ at: 'sing', gig: { song, mode: 'classic', short: false, acts: [{ names: [settings.names[0]], label: settings.names[0], color: '#ff6a45', mic: 0 }] } })} />}
-      {view.at === 'result' && <Results title={view.gig.song.title} rows={view.gig.acts.map((a, i) => ({ label: a.label, color: a.color, score: view.scores[i] }))}>
+        onTry={song => setView({ at: 'sing', gig: { song, mode: 'classic', short: false, acts: [{ names: [settings.names[0]], label: settings.names[0], color: '#ff5d3b', mic: 0 }] } })} />}
+      {view.at === 'result' && <Results ranks full={view.gig.mode === 'race' ? RACE_TARGET : MAX_SCORE} title={view.gig.song.title} rows={view.gig.acts.map((a, i) => ({ label: a.label, color: a.color, score: view.scores[i] }))}>
         <button onClick={() => setView({ at: 'sing', gig: view.gig })}>Nog eens</button><button className="main" onClick={home}>Volgend nummer</button></Results>}
     </>
   )

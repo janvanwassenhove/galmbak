@@ -1,13 +1,32 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { Cover, ModeIcon } from '../Art'
+import { HOUSE, setMood } from '../lib/backdrop'
 import { MODES } from '../lib/engine'
+import { tick } from '../lib/fx'
 import { drawModes, micsPerTeam, roundPoints, shuffle, teamScores, type Team } from '../lib/party'
 import type { Settings } from '../lib/store'
 import { COLORS, type Mode, type Song } from '../lib/types'
-import { Cover } from './Library'
 import { Results } from './Results'
 import { Stage, type Act } from './Stage'
 
 const TEAM_NAMES = ['De Hese Hanen', 'Valse Noot', 'Douchezangers', 'Kopstem & Co']
+/** Runs through the modes like a slot machine and stops at the one that was drawn. */
+function Reel({ mode, pool, onStop }: { mode: Mode; pool: Mode[]; onStop(): void }) {
+  const [shown, setShown] = useState(pool[0])
+  useEffect(() => {
+    if (pool.length < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) { setShown(mode); onStop(); return }
+    let i = 0, timer = 0
+    const turn = () => {
+      if (i++ > 16) { setShown(mode); tick(true); setMood('#ffc940', '#ff7ac6', 0.9); onStop(); return }
+      setShown(pool[i % pool.length]); tick()
+      timer = window.setTimeout(turn, 45 + i * i * 0.9)
+    }
+    turn()
+    return () => clearTimeout(timer)
+  }, []) // eslint-disable-line
+  return <div className="ticket" key={shown}><ModeIcon mode={shown} /><h1>{MODES[shown].name}</h1><p>{MODES[shown].rule}</p></div>
+}
+
 type Step = 'teams' | 'draw' | 'ready' | 'sing' | 'score' | 'end'
 
 export function Party({ songs, settings, onExit }: { songs: Song[]; settings: Settings; onExit(): void }) {
@@ -25,6 +44,8 @@ export function Party({ songs, settings, onExit }: { songs: Song[]; settings: Se
   // A race needs everyone on stage at once.
   const allowed = (Object.keys(MODES) as Mode[]).filter(m => MODES[m].party && (together || m !== 'race'))
   const mode = plan[round]
+  const [stopped, setStopped] = useState(-1)
+  useEffect(() => { if (step === 'draw' || step === 'teams') setMood(...HOUSE) }, [step, round])
   const picker = round % teams.length
 
   const offer = (seen: string[]) => {
@@ -33,7 +54,7 @@ export function Party({ songs, settings, onExit }: { songs: Song[]; settings: Se
   }
   const start = () => {
     setTeams(ts => ts.map((t, i) => ({ ...t, points: 0, members: texts[i].split(/[,\n]/).map(s => s.trim()).filter(Boolean) })))
-    setPlan(drawModes(modes.filter(m => allowed.includes(m)), rounds)); setRound(0); setUsed([]); setJokers(teams.map(() => 1)); offer([]); setStep('draw')
+    setPlan(drawModes(modes.filter(m => allowed.includes(m)), rounds)); setRound(0); setUsed([]); setJokers(teams.map(() => 1)); setStopped(-1); offer([]); setStep('draw')
   }
   // Passing one mic around only works with one mic per team.
   const per = mode === 'pass' ? 1 : micsPerTeam(settings.mics.length, together ? teams.length : 1, teams.map(t => t.members.length))
@@ -79,7 +100,7 @@ export function Party({ songs, settings, onExit }: { songs: Song[]; settings: Se
       <h3>Opdrachten in de trommel</h3>
       <div className="modes">{allowed.map(m => (
         <button key={m} aria-pressed={modes.includes(m)} onClick={() => setModes(modes.includes(m) ? modes.filter(x => x !== m) : [...modes, m])}>
-          <b>{MODES[m].name}</b><span>{MODES[m].rule}</span></button>))}</div>
+          <b><ModeIcon mode={m} />{MODES[m].name}</b><span>{MODES[m].rule}</span></button>))}</div>
       <label className="check"><input type="checkbox" checked={short} onChange={e => setShort(e.target.checked)} /> Korte versies (ruim een minuut per beurt)</label>
       <div className="row end"><button className="main" disabled={!modes.some(m => allowed.includes(m))} onClick={start}>Start het feest</button></div>
     </main>)
@@ -88,11 +109,12 @@ export function Party({ songs, settings, onExit }: { songs: Song[]; settings: Se
   if (step === 'draw') return (
     <main className="party">{bar}
       <p className="big-round">Ronde {round + 1} van {plan.length}</p>
-      <div className="ticket"><h1>{MODES[mode].name}</h1><p>{MODES[mode].rule}</p></div>
+      <Reel key={round} mode={mode} pool={[...new Set(plan)]} onStop={() => setStopped(round)} />
+      <div className={`after ${stopped === round ? 'in' : ''}`} inert={stopped !== round}>
       <h3>{teams[picker].name} kiest</h3>
       <div className="grid three">{choices.map(s => <button className="song" key={s.id} onClick={() => choose(s)}><Cover song={s} /><b>{s.title}</b><span>{s.artist}</span></button>)}</div>
       <button disabled={!jokers[picker] || playable.length <= 3} onClick={() => { setJokers(jokers.map((j, i) => i === picker ? j - 1 : j)); offer([...used, ...choices.map(c => c.id)]) }}>
-        {jokers[picker] ? 'Zet joker in: andere nummers' : 'Joker is op'}</button>
+        {jokers[picker] ? 'Zet joker in: andere nummers' : 'Joker is op'}</button></div>
     </main>)
   if (step === 'ready' && song) {
     return (
@@ -105,10 +127,10 @@ export function Party({ songs, settings, onExit }: { songs: Song[]; settings: Se
       </main>)
   }
   if (step === 'score') return (
-    <Results title={`Ronde ${round + 1}`} rows={teams.map((t, i) => ({ label: t.name, color: t.color, score: scores[i], extra: `+${roundPoints(scores)[i].toLocaleString("nl-BE")}` }))}>
+    <Results key="round" full={10000} title={`Ronde ${round + 1}`} rows={teams.map((t, i) => ({ label: t.name, color: t.color, score: scores[i], extra: `+${roundPoints(scores)[i].toLocaleString("nl-BE")}` }))}>
       <button className="main" onClick={next}>{round + 1 >= plan.length ? 'Naar de finale-uitslag' : 'Volgende ronde'}</button></Results>)
   const best = Math.max(...teams.map(t => t.points)), winners = teams.filter(t => t.points === best)
   return (
-    <Results title={winners.length > 1 ? 'Gelijkspel!' : `${winners[0].name} wint!`} unit=" ptn" rows={teams.map(t => ({ label: t.name, color: t.color, score: t.points }))}>
+    <Results key="end" title={winners.length > 1 ? 'Gelijkspel!' : `${winners[0].name} wint!`} unit=" ptn" rows={teams.map(t => ({ label: t.name, color: t.color, score: t.points }))}>
       <button onClick={onExit}>Naar de nummers</button><button className="main" onClick={() => setStep('teams')}>Nog een feest</button></Results>)
 }
