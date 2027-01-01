@@ -1,6 +1,6 @@
 import type { Heard } from './engine'
 import { detectPitch, rms } from './pitch'
-import type { MicSetup } from './store'
+import { MAX_MICS, type MicSetup } from './store'
 
 let ctx: AudioContext | null = null
 export const audioContext = () => ctx ??= new AudioContext({ latencyHint: 'interactive' })
@@ -41,6 +41,7 @@ export async function openMics(setups: MicSetup[]): Promise<MicSet> {
   await ac.resume()
   const streams = new Map<string, { stream: MediaStream; split: ChannelSplitterNode; src: MediaStreamAudioSourceNode }>()
   const nodes: AudioNode[] = []
+  let current = ''
   const close = () => {
     nodes.forEach(n => n.disconnect())
     for (const s of streams.values()) { s.src.disconnect(); s.stream.getTracks().forEach(t => t.stop()) }
@@ -48,6 +49,7 @@ export async function openMics(setups: MicSetup[]): Promise<MicSet> {
   try {
     const mics: Mic[] = []
     for (const m of setups) {
+      current = m.label
       let s = streams.get(m.deviceId)
       if (!s) {
         const stream = await navigator.mediaDevices.getUserMedia(raw(m.deviceId))
@@ -70,8 +72,8 @@ export async function openMics(setups: MicSetup[]): Promise<MicSet> {
     const name = (e as Error).name
     throw new Error(
       name === 'NotAllowedError' ? 'De browser mag de micro niet gebruiken. Klik op het slotje in de adresbalk en sta de micro toe.'
-      : name === 'NotFoundError' || name === 'OverconstrainedError' ? 'Een ingestelde micro is niet meer aangesloten. Kijk bij Micro’s.'
-      : `De micro opent niet: ${(e as Error).message}`)
+      : name === 'NotFoundError' || name === 'OverconstrainedError' ? `“${current}” is niet meer aangesloten. Kijk bij Micro’s.`
+      : `De micro “${current}” opent niet: ${(e as Error).message}`)
   }
 }
 
@@ -82,6 +84,19 @@ export async function listMics(): Promise<MediaDeviceInfo[]> {
   const all = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput')
   const real = all.filter(d => d.deviceId !== 'default' && d.deviceId !== 'communications')
   return real.length ? real : all
+}
+
+export const asMics = (d: { deviceId: string; label: string }, n: number): MicSetup[] => {
+  const label = d.label || 'Micro', deviceId = d.deviceId
+  return n === 1 ? [{ deviceId, label, channel: 'mono' }]
+    : n === 2 ? [{ deviceId, label: `${label} (links)`, channel: 0 }, { deviceId, label: `${label} (rechts)`, channel: 1 }] : []
+}
+
+/** Everything plugged in, leaving out the laptop's own mic and webcams when there is a real one. */
+export function suggestMics(devices: { deviceId: string; label: string }[]): MicSetup[] {
+  const real = devices.filter(d => !/built-?in|internal|intern|array|matrix|webcam|camera|stereo ?mix|virtual|monitor of/i.test(d.label))
+  return (real.length ? real : devices.slice(0, 1))
+    .flatMap(d => asMics(d, /singstar|usbmic/i.test(d.label) ? 2 : 1)).slice(0, MAX_MICS)
 }
 
 export const median = (a: number[]) => [...a].sort((x, y) => x - y)[a.length >> 1]

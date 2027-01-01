@@ -8,6 +8,14 @@ export const shuffle = <T,>(a: T[], rnd = Math.random): T[] => {
   return b
 }
 
+/** Mics per team: spare ones let more of a team sing at once, if it has the people. */
+export const micsPerTeam = (mics: number, teams: number, members: number[]) =>
+  Math.max(1, Math.min(Math.floor(mics / teams), ...members.map(m => Math.max(1, m))))
+
+/** A team with two mics scores the average of its singers. */
+export const teamScores = (scores: number[], per: number) =>
+  Array.from({ length: scores.length / per }, (_, t) => Math.round(scores.slice(t * per, (t + 1) * per).reduce((a, b) => a + b, 0) / per))
+
 /** Every chosen mode comes by once before any of them repeats. */
 export function drawModes(modes: Mode[], rounds: number): Mode[] {
   const out: Mode[] = []

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { MODES } from '../lib/engine'
-import { highScores, type Settings } from '../lib/store'
+import { highScores, MAX_MICS, type Settings } from '../lib/store'
 import { COLORS, type Mode, type Song } from '../lib/types'
 import type { Act } from './Stage'
 
@@ -58,15 +58,18 @@ function Setup({ song, settings, onSettings, onClose, onEdit, onGo }: {
   song: Song; settings: Settings; onSettings(s: Settings): void; onClose(): void; onEdit(): void
   onGo(a: Act[], m: Mode, short: boolean): void
 }) {
-  const max = Math.max(1, Math.min(4, settings.mics.length))
+  const max = Math.max(1, Math.min(MAX_MICS, settings.mics.length))
   const [count, setCount] = useState(Math.min(max, Math.max(1, song.tracks.length)))
   const [mode, setMode] = useState<Mode>('classic'), [short, setShort] = useState(false)
+  const [held, setHeld] = useState(() => settings.mics.map((_, i) => i))
+  // Taking someone's mic hands them yours, so nobody ends up sharing one.
+  const hold = (player: number, mic: number) => setHeld(h => h.map((m, i) => i === player ? mic : m === mic ? h[player] : m))
   const scores = highScores(song.id)
   const modes = (Object.keys(MODES) as Mode[]).filter(m => m !== 'pass' && (count > 1 || (m !== 'coop' && m !== 'race')))
   const active = modes.includes(mode) ? mode : 'classic'
   const go = () => onGo(Array.from({ length: count }, (_, i) => {
     const name = settings.names[i].trim() || `Speler ${i + 1}`
-    return { names: [name], label: name, color: COLORS[i], mic: i }
+    return { names: [name], label: name, color: COLORS[i], mic: held[i] }
   }), active, short)
   return (
     <div className="veil" onClick={e => e.target === e.currentTarget && onClose()}>
@@ -75,8 +78,10 @@ function Setup({ song, settings, onSettings, onClose, onEdit, onGo }: {
         <h3>Wie zingt?</h3>
         <div className="row">{Array.from({ length: max }, (_, i) => <button key={i} aria-pressed={count === i + 1} onClick={() => setCount(i + 1)}>{i + 1}</button>)}</div>
         <div className="row">{Array.from({ length: count }, (_, i) => (
-          <input key={i} aria-label={`Naam ${i + 1}`} style={{ borderColor: COLORS[i] }} value={settings.names[i]}
-            onChange={e => onSettings({ ...settings, names: settings.names.map((n, j) => j === i ? e.target.value : n) })} />))}
+          <div className="singer" key={i}><input aria-label={`Naam ${i + 1}`} style={{ borderColor: COLORS[i] }} value={settings.names[i]}
+            onChange={e => onSettings({ ...settings, names: settings.names.map((n, j) => j === i ? e.target.value : n) })} />
+            {max > 1 && <select aria-label={`Micro van speler ${i + 1}`} value={held[i]} onChange={e => hold(i, Number(e.target.value))}>
+              {settings.mics.slice(0, max).map((m, j) => <option key={j} value={j}>{j + 1}. {m.label}</option>)}</select>}</div>))}
         </div>
         {max === 1 && <p className="hint">Er is één micro ingesteld. Meer spelers? Voeg ze toe bij Micro’s.</p>}
         <h3>Hoe?</h3>

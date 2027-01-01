@@ -16,6 +16,12 @@ Zingen met score in de browser, op je eigen YouTube-video's. Werktitel.
 - Ga daarna naar **Micro's** → **Meet automatisch** met micro 1 bij de tv-luidspreker.
 - Zet de **drempel** net boven het geluid van de tv, anders zingt de tv mee voor punten.
 
+## Meerdere micro's
+
+Tot vier tegelijk: losse USB-micro's, SingStar-ontvangers (twee micro's op één stekker) of een mix. Open **Micro's** een
+keer: alles wat aangesloten is, wordt vanzelf gekozen. Elke micro heeft een eigen drempel. Bij het kiezen van een nummer
+bepaal je wie welke micro heeft. In Feest krijgt elke ploeg twee micro's als er vier zijn en elke ploeg minstens twee zangers heeft.
+
 ## Een nummer toevoegen
 
 Plak een YouTube-link en klik **Zoek de tekst** (via LRCLIB). Met een tekst met timing kun je meteen zingen;

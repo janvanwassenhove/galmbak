@@ -3,7 +3,8 @@ import { MAX_SCORE, Singer, turnOf } from '../src/lib/engine'
 import { demoSongs } from '../src/lib/demo'
 import { parseLrc, splitVideoTitle, syllables } from '../src/lib/lyrics'
 import { SmoothClock } from '../src/lib/media'
-import { drawModes, roundPoints } from '../src/lib/party'
+import { suggestMics } from '../src/lib/mics'
+import { drawModes, micsPerTeam, roundPoints, teamScores } from '../src/lib/party'
 import { detectPitch } from '../src/lib/pitch'
 import { parseUltrastar, toUltrastar, youtubeId } from '../src/lib/ultrastar'
 
@@ -100,4 +101,19 @@ test('party rules', () => {
   expect(roundPoints([10, 10, 5])).toEqual([1.5, 1.5, 0])
   expect(new Set(drawModes(['classic', 'blind', 'race'], 3)).size).toBe(3)
   expect([0, 3, 4, 8].map(l => turnOf(l, 2))).toEqual([0, 0, 1, 0])
+})
+
+test('suggests the mics worth singing into', () => {
+  const d = (deviceId: string, label: string) => ({ deviceId, label })
+  const found = suggestMics([d('a', 'Microphone Array (Realtek)'), d('b', 'USBMIC Serial# 1'), d('c', 'USB Karaoke')])
+  expect(found.map(m => [m.deviceId, m.channel])).toEqual([['b', 0], ['b', 1], ['c', 'mono']])
+  expect(suggestMics([d('a', 'Microphone Array (Realtek)')])).toHaveLength(1)
+})
+
+test('spare mics let more of a team sing', () => {
+  expect(micsPerTeam(4, 2, [3, 2])).toBe(2)
+  expect(micsPerTeam(4, 2, [3, 1])).toBe(1)
+  expect(micsPerTeam(2, 2, [0, 0])).toBe(1)
+  expect(micsPerTeam(3, 2, [2, 2])).toBe(1)
+  expect(teamScores([100, 300, 50, 50], 2)).toEqual([200, 50])
 })

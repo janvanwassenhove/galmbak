@@ -3,7 +3,7 @@ import { drawStage, lineAt, type Group } from '../lib/draw'
 import { MODES, praise, RACE_TARGET, shorten, Singer, trackEnd, type Heard } from '../lib/engine'
 import { openMedia, type Media } from '../lib/media'
 import { openMics, type MicSet } from '../lib/mics'
-import { saveSong, type Settings } from '../lib/store'
+import { gateOf, saveSong, type Settings } from '../lib/store'
 import type { Mode, Song } from '../lib/types'
 
 /** One mic on stage. Several names share it in "Geef door". */
@@ -55,7 +55,7 @@ export function Stage({ song, acts, mode, short, settings, onDone, onQuit }: Pro
           if (on) setWaiting(false)
           // What the mic hears now was sung to what the speakers played `latency` ago.
           const sung = t - settings.latency
-          const heard = mics ? mics.mics.map(x => x.hear(settings.gate)) : acts.map(() => SILENT)
+          const heard = mics ? mics.mics.map((x, i) => x.hear(gateOf(settings, acts[i].mic))) : acts.map(() => SILENT)
           const together = mode !== 'coop' || singers.every((s, i) => s.noteAt(sung) < 0 || s.hitsAt(sung, heard[i]))
           singers.forEach((s, i) => {
             if (on && prev >= 0) s.update(prev, sung, heard[i], together)

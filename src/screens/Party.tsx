@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { MODES } from '../lib/engine'
-import { drawModes, roundPoints, shuffle, type Team } from '../lib/party'
+import { drawModes, micsPerTeam, roundPoints, shuffle, teamScores, type Team } from '../lib/party'
 import type { Settings } from '../lib/store'
 import { COLORS, type Mode, type Song } from '../lib/types'
 import { Cover } from './Library'
@@ -35,14 +35,20 @@ export function Party({ songs, settings, onExit }: { songs: Song[]; settings: Se
     setTeams(ts => ts.map((t, i) => ({ ...t, points: 0, members: texts[i].split(/[,\n]/).map(s => s.trim()).filter(Boolean) })))
     setPlan(drawModes(modes.filter(m => allowed.includes(m)), rounds)); setRound(0); setUsed([]); setJokers(teams.map(() => 1)); offer([]); setStep('draw')
   }
-  const act = (t: Team, mic: number): Act => {
-    const who = t.members.length ? t.members[round % t.members.length] : t.name
+  // Passing one mic around only works with one mic per team.
+  const per = mode === 'pass' ? 1 : micsPerTeam(settings.mics.length, together ? teams.length : 1, teams.map(t => t.members.length))
+  const act = (t: Team, mic: number, k: number): Act => {
+    const who = t.members.length ? t.members[(round * per + k) % t.members.length] : t.name
     const names = mode === 'pass' ? t.members : [who]
     return { names, label: mode === 'pass' || !t.members.length ? t.name : who, color: t.color, mic }
   }
-  const acts = teams.map((t, i) => act(t, together ? i : 0))
+  const actsOf = (i: number) => Array.from({ length: per }, (_, k) => act(teams[i], together ? k * teams.length + i : k, k))
+  // Interleaved, so each team keeps its own side of the screen.
+  const acts = Array.from({ length: per }, (_, k) => teams.map((_, i) => actsOf(i)[k])).flat()
+  const up = together ? acts : actsOf(Math.min(scores.length, teams.length - 1))
   const finished = (s: number[]) => {
-    const all = [...scores, ...s]
+    const perTeam = together ? teams.map((_, i) => s.filter((_, j) => j % teams.length === i)).flat() : s
+    const all = [...scores, ...teamScores(perTeam, per)]
     setScores(all)
     if (all.length < teams.length) return setStep('ready')
     const p = roundPoints(all)
@@ -54,7 +60,7 @@ export function Party({ songs, settings, onExit }: { songs: Song[]; settings: Se
 
   if (!playable.length) return <main className="narrow"><h1>Feest</h1><p>Voeg eerst een nummer met video toe.</p></main>
   if (step === 'sing' && song) return <Stage key={`${round}-${scores.length}`} song={song} mode={mode} short={short} settings={settings}
-    acts={together ? acts : [acts[scores.length]]} onDone={finished} onQuit={() => setStep('ready')} />
+    acts={up} onDone={finished} onQuit={() => setStep('ready')} />
 
   if (step === 'teams') return (
     <main className="narrow">
@@ -67,7 +73,7 @@ export function Party({ songs, settings, onExit }: { songs: Song[]; settings: Se
           <input aria-label={`Ploegnaam ${i + 1}`} value={t.name} onChange={e => setTeams(teams.map((x, j) => j === i ? { ...x, name: e.target.value } : x))} />
           <textarea aria-label={`Zangers ${i + 1}`} rows={2} placeholder="Zangers, met komma’s ertussen" value={texts[i]} onChange={e => setTexts(texts.map((x, j) => j === i ? e.target.value : x))} />
         </div>))}</div>
-      <p className="hint">{together ? 'Genoeg micro’s: de ploegen zingen tegelijk.' : 'Minder micro’s dan ploegen: de ploegen zingen hetzelfde nummer na elkaar.'}</p>
+      <p className="hint">{together ? 'Genoeg micro’s: de ploegen zingen tegelijk. Met twee micro’s per ploeg en genoeg zangers zingen er telkens twee, en telt hun gemiddelde.' : 'Minder micro’s dan ploegen: de ploegen zingen hetzelfde nummer na elkaar.'}</p>
       <h3>Rondes</h3>
       <div className="row">{[3, 5, 7, 10].map(n => <button key={n} aria-pressed={rounds === n} onClick={() => setRounds(n)}>{n}</button>)}</div>
       <h3>Opdrachten in de trommel</h3>
@@ -89,7 +95,6 @@ export function Party({ songs, settings, onExit }: { songs: Song[]; settings: Se
         {jokers[picker] ? 'Zet joker in: andere nummers' : 'Joker is op'}</button>
     </main>)
   if (step === 'ready' && song) {
-    const up = together ? acts : [acts[scores.length]]
     return (
       <main className="party">{bar}
         <p className="big-round">{song.title} · {MODES[mode].name}</p>

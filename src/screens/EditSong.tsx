@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { drawStage } from '../lib/draw'
 import { openMedia, type Media } from '../lib/media'
 import { median, openMics } from '../lib/mics'
-import { deleteSong, saveSong, type Settings } from '../lib/store'
+import { deleteSong, gateOf, saveSong, type Settings } from '../lib/store'
 import type { Note, Song, Track } from '../lib/types'
 import { toUltrastar, youtubeId } from '../lib/ultrastar'
 
@@ -92,7 +92,7 @@ function Record({ song, settings, job, onSave, onBack }: { song: Song; settings:
           raf = requestAnimationFrame(frame)
           const t = m.time() - song.offset
           if (mics && m.playing()) {
-            const h = mics.mics[0].hear(settings.gate), sung = t - settings.latency
+            const h = mics.mics[0].hear(gateOf(settings, 0)), sung = t - settings.latency
             const i = live.current.findIndex(n => sung >= n.t && sung < n.t + n.d)
             if (i >= 0 && h.midi !== null) {
               const list = samples.current.get(i) ?? []
