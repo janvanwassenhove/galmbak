@@ -1,7 +1,7 @@
 {
-  "name": "galmbak",
+  "name": "mitysing",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -26,7 +26,7 @@
     "vite": "^8.4.6",
     "vitest": "^5.1.2"
   },
-  "productName": "Galmbak",
+  "productName": "mITySing",
   "description": "Zingen met score op je eigen YouTube-nummers",
   "author": "Jan Vanwassenhove",
   "main": "desktop/main.cjs",
@@ -39,7 +39,7 @@
   },
   "build": {
     "appId": "com.mityjohn.galmbak",
-    "productName": "Galmbak",
+    "productName": "mITySing",
     "directories": {
       "output": "release",
       "buildResources": "build"
@@ -70,9 +70,9 @@
       "allowToChangeInstallationDirectory": true,
       "deleteAppDataOnUninstall": false,
       "runAfterFinish": true,
-      "artifactName": "Galmbak-Setup-${version}.${ext}"
+      "artifactName": "mITySing-Setup-${version}.${ext}"
     },
-    "artifactName": "Galmbak-Setup-${version}.${ext}",
+    "artifactName": "mITySing-Setup-${version}.${ext}",
     "publish": {
       "provider": "github",
       "owner": "janvanwassenhove",

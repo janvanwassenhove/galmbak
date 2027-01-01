@@ -92,6 +92,6 @@ module.exports = { PORT, createApi, startServer }
 
 if (require.main === module) {
   const root = path.join(__dirname, '..')
-  startServer({ uiDir: path.join(root, 'dist'), dataDir: process.env.GALMBAK_DATA ?? path.join(root, 'data') })
-    .then(() => console.log(`Galmbak: http://localhost:${PORT}`), e => { console.error(e.message); process.exit(1) })
+  startServer({ uiDir: path.join(root, 'dist'), dataDir: process.env.MITYSING_DATA ?? path.join(root, 'data') })
+    .then(() => console.log(`mITySing: http://localhost:${PORT}`), e => { console.error(e.message); process.exit(1) })
 }

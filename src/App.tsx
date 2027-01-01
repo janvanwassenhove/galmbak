@@ -35,7 +35,7 @@ export function App() {
   return (
     <>
       <nav>
-        <b className="logo">Galmbak</b>
+        <b className="logo">mITySing</b>
         {([['songs', 'Nummers'], ['party', 'Feest'], ['mics', 'Micro’s']] as const).map(([at, l]) =>
           <button key={at} aria-current={view.at === at ? 'page' : undefined} onClick={() => { void refresh(); setView({ at }) }}>{l}</button>)}
         <span className="push" /><DesktopButtons />

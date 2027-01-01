@@ -48,7 +48,7 @@ const YT_ERRORS: Record<number, string> = {
   5: 'YouTube kan deze video hier niet afspelen.',
   100: 'Deze video bestaat niet meer of is privé.',
   101: 'De eigenaar laat deze video niet buiten YouTube afspelen. Kies een andere upload, bijvoorbeeld een karaoke- of lyricversie.',
-  153: 'YouTube weigert de speler. Open Galmbak via http://localhost:5179, niet als los bestand.',
+  153: 'YouTube weigert de speler. Open mITySing via http://localhost:5179, niet als los bestand.',
 }
 YT_ERRORS[150] = YT_ERRORS[101]
 

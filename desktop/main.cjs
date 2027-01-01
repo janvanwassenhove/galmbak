@@ -8,8 +8,8 @@ const { initUpdater } = require('./updater.cjs')
 const URL_ = `http://localhost:${PORT}/`
 const ours = url => { try { return new URL(url).origin === new URL(URL_).origin } catch { return false } }
 // The build machine starts the packed app once with this set, to prove that it opens.
-const SMOKE = process.env.GALMBAK_SMOKE === '1'
-if (process.env.GALMBAK_DATA) app.setPath('userData', process.env.GALMBAK_DATA)
+const SMOKE = process.env.MITYSING_SMOKE === '1'
+if (process.env.MITYSING_DATA) app.setPath('userData', process.env.MITYSING_DATA)
 let win = null
 
 /** Only Chrome and Edge can cast a tab, whatever the default browser is. */
@@ -21,13 +21,21 @@ function openForCasting() {
   else void shell.openExternal(URL_)
 }
 
+/** Version 0.2 was called Galmbak. Copies its library over, once. */
+function adoptOldLibrary(library) {
+  const old = path.join(app.getPath('userData'), '..', 'Galmbak', 'library')
+  if (!fs.existsSync(library) && fs.existsSync(old)) fs.cpSync(old, library, { recursive: true })
+}
+
 async function boot() {
+  const library = path.join(app.getPath('userData'), 'library')
   try {
-    await startServer({ uiDir: path.join(__dirname, '..', 'dist'), dataDir: path.join(app.getPath('userData'), 'library') })
+    adoptOldLibrary(library)
+    await startServer({ uiDir: path.join(__dirname, '..', 'dist'), dataDir: library })
   } catch (e) {
     if (SMOKE) { console.error(e); return app.exit(1) }
-    dialog.showErrorBox('Galmbak start niet', e.code === 'EADDRINUSE'
-      ? `Een ander programma gebruikt poort ${PORT}. Draait Galmbak nog in een ander venster of met npm?` : String(e.message))
+    dialog.showErrorBox('mITySing start niet', e.code === 'EADDRINUSE'
+      ? `Een ander programma gebruikt poort ${PORT}. Draait mITySing nog in een ander venster of met npm?` : String(e.message))
     return app.quit()
   }
   // The page may use the mics and go full screen. What is embedded in it (YouTube) gets full screen only.
@@ -37,7 +45,7 @@ async function boot() {
 
   win = new BrowserWindow({
     width: 1440, height: 900, minWidth: 900, minHeight: 600, show: !SMOKE,
-    backgroundColor: '#122b26', title: 'Galmbak', icon: path.join(__dirname, '..', 'build', 'icon.png'),
+    backgroundColor: '#122b26', title: 'mITySing', icon: path.join(__dirname, '..', 'build', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), autoplayPolicy: 'no-user-gesture-required', backgroundThrottling: false },
   })
   win.removeMenu()

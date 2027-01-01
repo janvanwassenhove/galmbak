@@ -7,7 +7,7 @@ interface Bridge {
   checkUpdate(): Promise<Result>; downloadUpdate(): Promise<Result>; installUpdate(): Promise<void>
 }
 /** Present in the installed app only, not in a browser tab. */
-const bridge = (window as unknown as { galmbak?: Bridge }).galmbak
+const bridge = (window as unknown as { mitysing?: Bridge }).mitysing
 const RELEASES = 'https://github.com/janvanwassenhove/galmbak/releases/latest'
 
 let state: State | null = null
@@ -25,7 +25,7 @@ export function DesktopButtons() {
     setMsg(!r.ok ? `Updates nakijken lukt niet: ${r.error}` : r.version ? '' : 'Je hebt de nieuwste versie.')
   }
   return <>
-    <button onClick={() => void bridge.openForCasting()} title="Opent Galmbak in Chrome, waar je het tabblad kunt casten. Laat dit venster open.">Naar tv</button>
+    <button onClick={() => void bridge.openForCasting()} title="Opent mITySing in Chrome, waar je het tabblad kunt casten. Laat dit venster open.">Naar tv</button>
     <button className="version" onClick={() => void check()} title="Kijk of er een update is">{msg || `Versie ${version}`}</button>
   </>
 }
@@ -40,10 +40,10 @@ export function UpdateBanner() {
     if (!r.ok) { setS(s); setError(r.error ?? '') }
   }
   return <div className="update" role="status">
-    {s.phase === 'available' && <><span>Galmbak {s.version} is er.{error && ` Downloaden mislukte: ${error}`}</span>
+    {s.phase === 'available' && <><span>mITySing {s.version} is er.{error && ` Downloaden mislukte: ${error}`}</span>
       {error ? <a className="button" href={RELEASES} target="_blank" rel="noreferrer">Haal hem zelf op</a> : <button className="main" onClick={() => void download()}>Download</button>}
       <button onClick={() => setHidden(s.version)}>Later</button></>}
     {s.phase === 'downloading' && <span>Update downloaden… {s.percent}%</span>}
-    {s.phase === 'ready' && <><span>Galmbak {s.version} staat klaar.</span><button className="main" onClick={() => void bridge.installUpdate()}>Herstart en installeer</button></>}
+    {s.phase === 'ready' && <><span>mITySing {s.version} staat klaar.</span><button className="main" onClick={() => void bridge.installUpdate()}>Herstart en installeer</button></>}
   </div>
 }

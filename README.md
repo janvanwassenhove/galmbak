@@ -1,18 +1,18 @@
-# Galmbak
+# mITySing
 
 Zingen met score in de browser, op je eigen YouTube-video's. Werktitel.
 
 ## Installeren
 
-Haal `Galmbak-Setup-….exe` van de [laatste release](https://github.com/janvanwassenhove/galmbak/releases/latest) en voer hem uit.
+Haal `mITySing-Setup-….exe` van de [laatste release](https://github.com/janvanwassenhove/galmbak/releases/latest) en voer hem uit.
 Windows waarschuwt omdat de installer niet ondertekend is: kies **Meer informatie** → **Toch uitvoeren**.
-Daarna meldt Galmbak zelf wanneer er een update is. Je nummers blijven bij een update staan.
+Daarna meldt mITySing zelf wanneer er een update is. Je nummers blijven bij een update staan.
 
 ## Op de tv
 
 - **HDMI** heeft de minste vertraging en is de beste keuze. Het gewone venster volstaat.
-- **Casten**: klik **Naar tv**. Galmbak opent in Chrome met dezelfde nummers. Kies daar menu → Casten → bron "Tabblad".
-  Cast niet de YouTube-video zelf, anders zijn tekst en noten weg. Laat het Galmbak-venster open; de micro's blijven aan de pc.
+- **Casten**: klik **Naar tv**. mITySing opent in Chrome met dezelfde nummers. Kies daar menu → Casten → bron "Tabblad".
+  Cast niet de YouTube-video zelf, anders zijn tekst en noten weg. Laat het mITySing-venster open; de micro's blijven aan de pc.
 - Ga daarna in dat Chrome-tabblad naar **Micro's** → **Meet automatisch** met micro 1 bij de tv-luidspreker.
 - Zet de **drempel** net boven het geluid van de tv, anders zingt de tv mee voor punten.
 
@@ -36,7 +36,7 @@ Spatie: pauze. S: intro overslaan. ← →: tekst vroeger of later. Esc: stoppen
 
 ## Goed om te weten
 
-- Nummers en scores staan op deze pc in `%APPDATA%\Galmbak\library`. Microkeuze en vertraging gelden per venster: de app en Chrome onthouden elk hun eigen instelling.
+- Nummers en scores staan op deze pc in `%APPDATA%\mITySing\library`. Microkeuze en vertraging gelden per venster: de app en Chrome onthouden elk hun eigen instelling.
 - Sommige muzieklabels blokkeren afspelen buiten YouTube. Neem dan een karaoke- of lyricversie.
 
 ## Ontwikkelen

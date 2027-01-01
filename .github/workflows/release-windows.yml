@@ -37,18 +37,18 @@ jobs:
       - name: Start the packed app once
         shell: pwsh
         timeout-minutes: 3
-        env: { GALMBAK_SMOKE: '1' }
+        env: { MITYSING_SMOKE: '1' }
         run: |
-          $p = Start-Process release/win-unpacked/Galmbak.exe -Wait -PassThru
-          if ($p.ExitCode -ne 0) { throw "Galmbak did not start: $($p.ExitCode)" }
+          $p = Start-Process release/win-unpacked/mITySing.exe -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "mITySing did not start: $($p.ExitCode)" }
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
           MESSAGE: ${{ github.event.head_commit.message }}
         run: |
-          grep -q "Galmbak-Setup-$VERSION.exe" release/latest.yml
+          grep -q "mITySing-Setup-$VERSION.exe" release/latest.yml
           # Without this file the installed app does not know where to look for updates.
           grep -q "repo: galmbak" release/win-unpacked/resources/app-update.yml
           printf '%s\n' "$MESSAGE" > notes.md
-          gh release create "v$VERSION" --target "$GITHUB_SHA" --latest --title "Galmbak $VERSION" --notes-file notes.md \
-            "release/Galmbak-Setup-$VERSION.exe" "release/Galmbak-Setup-$VERSION.exe.blockmap" release/latest.yml
+          gh release create "v$VERSION" --target "$GITHUB_SHA" --latest --title "mITySing $VERSION" --notes-file notes.md \
+            "release/mITySing-Setup-$VERSION.exe" "release/mITySing-Setup-$VERSION.exe.blockmap" release/latest.yml

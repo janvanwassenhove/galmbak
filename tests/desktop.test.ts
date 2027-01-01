@@ -40,7 +40,7 @@ test('is closed to other sites and to the rest of the disk', async () => {
 test('the installer name has no spaces and updates keep the library', () => {
   // GitHub and electron-builder rewrite spaces differently, which breaks every update silently.
   const { build } = JSON.parse(readFileSync('package.json', 'utf8'))
-  for (const n of [build.artifactName, build.nsis.artifactName]) expect(n).toBe('Galmbak-Setup-${version}.${ext}')
+  for (const n of [build.artifactName, build.nsis.artifactName]) expect(n).toBe('mITySing-Setup-${version}.${ext}')
   expect(build.publish.provider).toBe('github')
   expect(build.nsis.deleteAppDataOnUninstall).toBe(false)
 })
