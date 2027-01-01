@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { MAX_SCORE, Singer, turnOf } from '../src/lib/engine'
 import { demoSongs } from '../src/lib/demo'
-import { parseLrc, splitVideoTitle, syllables } from '../src/lib/lyrics'
+import { fitOf, parseLrc, rankLyrics, splitVideoTitle, syllables } from '../src/lib/lyrics'
 import { SmoothClock } from '../src/lib/media'
 import { suggestMics } from '../src/lib/mics'
 import { drawModes, micsPerTeam, roundPoints, teamScores } from '../src/lib/party'
@@ -116,4 +116,12 @@ test('spare mics let more of a team sing', () => {
   expect(micsPerTeam(2, 2, [0, 0])).toBe(1)
   expect(micsPerTeam(3, 2, [2, 2])).toBe(1)
   expect(teamScores([100, 300, 50, 50], 2)).toEqual([200, 50])
+})
+
+test('prefers timed lyrics of the same length as the recording', () => {
+  const hit = (id: number, duration: number, syncedLyrics: string | null) => ({ id, duration, syncedLyrics, trackName: '', artistName: '' })
+  const live = hit(1, 300, 'x'), album = hit(2, 213, 'x'), plain = hit(3, 212, null)
+  expect(rankLyrics([plain, live, album], 212).map(h => h.id)).toEqual([2, 1, 3])
+  expect(fitOf(album, 212)).toBe('past bij je nummer')
+  expect(fitOf(live, 212)).toBe('jouw versie is 88 s korter')
 })

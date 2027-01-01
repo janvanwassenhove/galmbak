@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { setEnergy, setMood } from '../lib/backdrop'
 import { drawStage, lineAt, type Group, type Lane } from '../lib/draw'
-import { Cover } from '../Art'
+import { hasClip, Scene } from '../Art'
 import { MAX_SCORE, MODES, praise, RACE_TARGET, shorten, Singer, trackEnd, type Heard } from '../lib/engine'
 import { Particles } from '../lib/fx'
 import { openMedia, type Media } from '../lib/media'
@@ -14,12 +14,12 @@ export interface Act { names: string[]; label: string; color: string; mic: numbe
 
 interface Props {
   song: Song; acts: Act[]; mode: Mode; short: boolean; settings: Settings
-  onDone(scores: number[]): void; onQuit(): void
+  onDone(scores: number[]): void; onQuit(): void; onEdit?(): void
 }
 
 const SILENT: Heard = { voiced: false, midi: null }
 
-export function Stage({ song, acts, mode, short, settings, onDone, onQuit }: Props) {
+export function Stage({ song, acts, mode, short, settings, onDone, onQuit, onEdit }: Props) {
   const host = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null)
   const scoreEls = useRef<(HTMLElement | null)[]>([]), praiseEls = useRef<(HTMLElement | null)[]>([])
   const cardEls = useRef<(HTMLElement | null)[]>([])
@@ -34,7 +34,7 @@ export function Stage({ song, acts, mode, short, settings, onDone, onQuit }: Pro
   const firstNote = Math.min(...tracks.map(t => t[0][0].t))
 
   useEffect(() => {
-    let stop = false, raf = 0, mics: MicSet | null = null
+    let stop = false, raf = 0, ear = 0, mics: MicSet | null = null
     const singers = acts.map((_, i) => new Singer(tracks[i % tracks.length], settings.difficulty))
     const groups: Group[] = tracks.flatMap((track, ti) => {
       const lanes = acts.flatMap((a, i) => i % tracks.length === ti ? [{ singer: singers[i], color: a.color, names: a.names }] : [])
@@ -55,20 +55,28 @@ export function Stage({ song, acts, mode, short, settings, onDone, onQuit }: Pro
         media.current = m
         m.play()
         let prev = -1, seen = acts.map(() => -1)
+        let t = 0, sung = 0, on = false, heard = acts.map(() => SILENT)
+        // Listening and scoring run on their own clock: a stuttering picture costs nobody points.
+        const listen = () => {
+          if (stop) return
+          t = m.time() - offset.current
+          on = m.playing()
+          // What the mic hears now was sung to what the speakers played `latency` ago.
+          sung = t - settings.latency
+          if (mics) heard = mics.mics.map((x, i) => x.hear(gateOf(settings, acts[i].mic)))
+          const together = mode !== 'coop' || singers.every((s, i) => s.noteAt(sung) < 0 || s.hitsAt(sung, heard[i]))
+          if (on && prev >= 0) singers.forEach((s, i) => s.update(prev, sung, heard[i], together))
+          prev = sung
+          const race = mode === 'race' && singers.some(s => s.score >= RACE_TARGET)
+          if (race || m.ended() || sung > end) { stop = true; done.current(singers.map(s => s.score)) }
+        }
         const frame = () => {
           if (stop) return
           raf = requestAnimationFrame(frame)
           const ms = performance.now(), dt = Math.min(0.1, (ms - clock) / 1000)
           clock = ms
-          const t = m.time() - offset.current
-          const on = m.playing()
           if (on) setWaiting(false)
-          // What the mic hears now was sung to what the speakers played `latency` ago.
-          const sung = t - settings.latency
-          const heard = mics ? mics.mics.map((x, i) => x.hear(gateOf(settings, acts[i].mic))) : acts.map(() => SILENT)
-          const together = mode !== 'coop' || singers.every((s, i) => s.noteAt(sung) < 0 || s.hitsAt(sung, heard[i]))
           singers.forEach((s, i) => {
-            if (on && prev >= 0) s.update(prev, sung, heard[i], together)
             const el = scoreEls.current[i]
             // The counter rolls towards the real score instead of jumping.
             shown[i] = s.score - shown[i] < 3 ? s.score : shown[i] + (s.score - shown[i]) * Math.min(1, dt * 7)
@@ -91,18 +99,16 @@ export function Stage({ song, acts, mode, short, settings, onDone, onQuit }: Pro
               p.animate([{ opacity: 0, transform: 'scale(.7)' }, { opacity: 1, transform: 'scale(1)', offset: 0.15 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }], 1500)
             }
           })
-          prev = sung
           const loud = on ? heard.some((h, i) => h.midi !== null && singers[i].noteAt(sung) >= 0) : false
           energy += ((loud ? 0.65 : on ? 0.35 : 0.15) - energy) * Math.min(1, dt * 1.5)
           setEnergy(energy)
           drawStage(canvas.current!, groups, t, mode, { particles, dt })
-          const race = mode === 'race' && singers.some(s => s.score >= RACE_TARGET)
-          if (race || m.ended() || sung > end) { stop = true; done.current(singers.map(s => s.score)) }
         }
+        ear = window.setInterval(listen, 16)
         frame()
       } catch (e) { mics?.close(); mics = null; if (!stop) setError((e as Error).message) }
     })()
-    return () => { stop = true; cancelAnimationFrame(raf); mics?.close(); media.current?.destroy(); media.current = null }
+    return () => { stop = true; cancelAnimationFrame(raf); clearInterval(ear); mics?.close(); media.current?.destroy(); media.current = null }
   }, [noMic, attempt]) // eslint-disable-line
 
   const skip = () => {
@@ -148,9 +154,9 @@ export function Stage({ song, acts, mode, short, settings, onDone, onQuit }: Pro
     <div className="stage">
       <div className="stage-top">
         <div className="acts">{side(false)}</div>
-        <div className={`screen ${song.source?.kind ?? ''}`}>
+        <div className={`screen ${song.source?.kind ?? ''} ${hasClip(song) ? '' : 'animated'}`}>
           <div className="host" ref={host} />
-          {song.source?.kind !== 'youtube' && <div className="title-card"><Cover song={song} big /><h2>{song.title}</h2><p>{song.artist}</p></div>}
+          {!hasClip(song) && <div className="title-card"><Scene song={song} /><h2>{song.title}</h2><p>{song.artist}</p></div>}
         </div>
         <div className="acts right">{side(true)}</div>
       </div>
@@ -170,6 +176,7 @@ export function Stage({ song, acts, mode, short, settings, onDone, onQuit }: Pro
           <div className="row">
             <button className="main" onClick={() => setAttempt(a => a + 1)}>Opnieuw</button>
             {/micro/i.test(error) && <button onClick={() => setNoMic(true)}>Zingen zonder score</button>}
+            {onEdit && /video|youtube/i.test(error) && <button onClick={onEdit}>Kies een andere video</button>}
             <button onClick={onQuit}>Terug</button>
           </div>
         </div></div>

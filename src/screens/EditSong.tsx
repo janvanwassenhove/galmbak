@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { Cover } from '../Art'
+import { Cover, hasClip, Scene, sceneOf } from '../Art'
+import { SCENES } from '../lib/backdrop'
 import { drawStage } from '../lib/draw'
 import { openMedia, type Media } from '../lib/media'
 import { median, openMics } from '../lib/mics'
@@ -40,6 +41,16 @@ export function EditSong({ song, settings, tapFirst, onChange, onBack, onTry }: 
           <button disabled={!id} onClick={() => { change({ source: { kind: 'youtube', videoId: id! } }); setLink('') }}>Koppel</button>
         </div>
       </section>
+      {song.source && <section className="box">
+        <h3>Achtergrond</h3>
+        <div className="row">
+          {(song.source.kind === 'youtube' || (song.source.kind === 'file' && song.source.isVideo)) &&
+            <button aria-pressed={hasClip(song)} onClick={() => change({ animated: false })}>Originele video</button>}
+          {SCENES.map((n, i) => <button key={n} aria-pressed={!hasClip(song) && sceneOf(song) === i} onClick={() => change({ animated: true, scene: i })}>{n}</button>)}
+        </div>
+        {!hasClip(song) && <div className="scene-preview"><Scene song={song} /></div>}
+        {song.animated && song.source.kind === 'youtube' && <p className="hint">De YouTube-video blijft klein in beeld: daar komt het geluid vandaan.</p>}
+      </section>}
       {song.source && <>
         <section className={`box ${tapFirst ? 'next' : ''}`}>
           <h3>Timing</h3>

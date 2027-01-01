@@ -35,7 +35,7 @@ function Screens() {
 
   if (view.at === 'sing') {
     const { gig } = view
-    return <Stage {...gig} settings={settings} onQuit={home} onDone={scores => {
+    return <Stage {...gig} settings={settings} onQuit={home} onEdit={() => setView({ at: 'edit', song: gig.song, tap: false })} onDone={scores => {
       // Scores from a short, a race or a joint effort are not comparable with a full song.
       if (!gig.short && gig.mode !== 'race' && gig.mode !== 'coop') void addHighScores(gig.song.id, scores.map((score, i) => ({ name: gig.acts[i].label, score }))).catch(e => setFailed((e as Error).message))
       setView({ at: 'result', gig, scores })

@@ -26,6 +26,10 @@ export interface Song {
   offset: number
   /** One track, or two for a duet. */
   tracks: Track[]
+  /** Show the animated scene even though there is a clip. Without a clip it always shows. */
+  animated?: boolean
+  /** Index in SCENES; the song's name picks one until somebody does. */
+  scene?: number
   addedAt: number
 }
 

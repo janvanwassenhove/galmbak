@@ -24,9 +24,13 @@ bepaal je wie welke micro heeft. In Feest krijgt elke ploeg twee micro's als er 
 
 ## Een nummer toevoegen
 
-Plak een YouTube-link en klik **Zoek de tekst** (via LRCLIB). Met een tekst met timing kun je meteen zingen;
-dan telt alleen het ritme. **Zing de melodie in** maakt er een volwaardig nummer van. Een UltraStar-`.txt`
-plakken of een hele UltraStar-map kiezen werkt ook; daar zit de melodie al in.
+1. **Nummer toevoegen** en plak een YouTube-link, of kies een mp3 of video van je pc. De app speelt hem even stil af om te zien of hij mag en hoe lang hij duurt.
+2. **Zoek de tekst** (via LRCLIB). Teksten die even lang zijn als jouw versie staan bovenaan: "past bij je nummer".
+3. **Bewaar**. Je kunt meteen zingen; zonder melodie telt alleen het ritme. **Zing de melodie in** maakt er een volwaardig nummer van.
+
+Een UltraStar-`.txt` plakken of een hele UltraStar-map kiezen werkt ook; daar zit de melodie al in.
+
+Is er een clip, dan speelt die. Bij een mp3 krijg je een geanimeerde achtergrond. Per nummer kies je zelf bij **Bewerk** → **Achtergrond**.
 
 Loopt de tekst voor of achter? Pijltje links of rechts tijdens het zingen. Dat wordt bewaard.
 

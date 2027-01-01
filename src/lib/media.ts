@@ -12,6 +12,9 @@ export interface Media {
   time(): number
   playing(): boolean
   ended(): boolean
+  /** Seconds, or 0 while unknown. */
+  duration(): number
+  mute(): void
   title(): string
   destroy(): void
 }
@@ -75,6 +78,8 @@ async function youtube(host: HTMLElement, videoId: string, onError: (m: string) 
     time: () => clock.read(player.getCurrentTime?.() ?? 0, state() === 1, performance.now()),
     playing: () => state() === 1,
     ended: () => state() === 0,
+    duration: () => player.getDuration?.() ?? 0,
+    mute: () => player.mute(),
     title: () => player.getVideoData?.()?.title ?? '',
     destroy: () => player.destroy(),
   }
@@ -94,6 +99,8 @@ function file(host: HTMLElement, id: string, blob: Blob | undefined, isVideo: bo
     time: () => clock.read(el.currentTime, !el.paused && el.readyState > 2, performance.now()),
     playing: () => !el.paused && el.readyState > 2,
     ended: () => el.ended,
+    duration: () => Number.isFinite(el.duration) ? el.duration : 0,
+    mute: () => { el.muted = true },
     title: () => '',
     destroy: () => { el.pause(); el.removeAttribute('src'); if (blob) URL.revokeObjectURL(url); el.remove() },
   }
@@ -139,7 +146,7 @@ function synth(song: Song): Media {
   return {
     play, pause: stop, time,
     seek: t => { const was = on; stop(); from = Math.max(0, t); if (was) play() },
-    playing: () => on, ended: () => time() >= end, title: () => '', destroy: stop,
+    playing: () => on, ended: () => time() >= end, duration: () => end, mute: () => {}, title: () => '', destroy: stop,
   }
 }
 

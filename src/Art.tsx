@@ -1,10 +1,23 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { SCENES, startScene } from './lib/backdrop'
 import { COLORS, type Mode, type Song } from './lib/types'
+
+const hash = (s: Song) => [...s.title + s.artist].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7)
+const colorsOf = (n: number) => [COLORS[n % 4], COLORS[(n + 1 + (n >>> 3) % 3) % 4]]
+export const sceneOf = (s: Song) => s.scene ?? (hash(s) >>> 7) % SCENES.length
+/** A clip when there is one, unless the song asks for the animation. */
+export const hasClip = (s: Song) => !s.animated && (s.source?.kind === 'youtube' || (s.source?.kind === 'file' && s.source.isVideo))
+
+/** The animated background, in the song's own two colours. */
+export function Scene({ song }: { song: Song }) {
+  const ref = useRef<HTMLCanvasElement>(null), scene = sceneOf(song), [a, b] = colorsOf(hash(song))
+  useEffect(() => startScene(ref.current!, scene, a, b), [scene, a, b])
+  return <canvas className="scene" key={`${scene}${a}${b}`} ref={ref} aria-hidden />
+}
 
 /** Drawn cover for songs without a video: four poster patterns, picked by the song's name. */
 function Poster({ song }: { song: Song }) {
-  const n = [...song.title + song.artist].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7)
-  const a = COLORS[n % 4], b = COLORS[(n + 1 + (n >>> 3) % 3) % 4], id = `g${song.id}`
+  const n = hash(song), [a, b] = colorsOf(n), id = `g${song.id}`
   const shape = (n >>> 5) % 4
   return <svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" aria-hidden>
     <defs><linearGradient id={id} x1="0" y1="0" x2="1" y2="1"><stop stopColor={a} /><stop offset="1" stopColor={b} /></linearGradient></defs>

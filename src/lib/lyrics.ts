@@ -67,7 +67,7 @@ export async function searchLyrics(artist: string, title: string): Promise<Lyric
   if (!res.ok) throw new Error(`LRCLIB antwoordde met ${res.status}`)
   const hits = (await res.json()) as LyricHit[]
   return hits.filter(h => h.syncedLyrics || h.plainLyrics)
-    .sort((a, b) => Number(!!b.syncedLyrics) - Number(!!a.syncedLyrics)).slice(0, 12)
+
 }
 
 /** "Artist - Title (Official Video)" → its two halves. */
@@ -75,4 +75,16 @@ export function splitVideoTitle(s: string): { artist: string; title: string } {
   const clean = s.replace(/[([][^)\]]*(official|video|audio|lyric|karaoke|remaster|hd|4k|clip|instrumental)[^)\]]*[)\]]/gi, '').replace(/\s+/g, ' ').trim()
   const m = clean.match(/^(.+?)\s+[-–—|]\s+(.+)$/)
   return m ? { artist: m[1].trim(), title: m[2].trim() } : { artist: '', title: clean }
+}
+
+/** Lyrics timed on a recording of the same length fit best; lyrics without timing come last. */
+export const rankLyrics = (hits: LyricHit[], length: number): LyricHit[] => [...hits].sort((a, b) =>
+  Number(!!b.syncedLyrics) - Number(!!a.syncedLyrics) ||
+  (length ? Math.abs((a.duration ?? 9999) - length) - Math.abs((b.duration ?? 9999) - length) : 0))
+
+export function fitOf(hit: LyricHit, length: number): string {
+  if (!hit.syncedLyrics) return 'zonder timing'
+  if (!length || !hit.duration) return 'met timing'
+  const d = Math.round(length - hit.duration)
+  return Math.abs(d) <= 3 ? 'past bij je nummer' : `jouw versie is ${Math.abs(d)} s ${d > 0 ? 'langer' : 'korter'}`
 }
