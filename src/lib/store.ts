@@ -2,27 +2,46 @@ import { demoSongs } from './demo'
 import type { Difficulty } from './engine'
 import type { Song } from './types'
 
-const open = () => new Promise<IDBDatabase>((ok, no) => {
-  const r = indexedDB.open('galmbak', 1)
-  r.onupgradeneeded = () => r.result.createObjectStore('songs', { keyPath: 'id' })
-  r.onsuccess = () => ok(r.result)
-  r.onerror = () => no(r.error)
-})
-
-async function run<T>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-  const db = await open()
-  return new Promise((ok, no) => {
-    const tx = db.transaction('songs', mode)
-    const r = f(tx.objectStore('songs'))
-    tx.oncomplete = () => { db.close(); ok(r.result) }
-    tx.onerror = tx.onabort = () => { db.close(); no(tx.error ?? r.error) }
-  })
+async function api(path: string, init?: RequestInit): Promise<Response> {
+  const r = await fetch(`/api/${path}`, init)
+  if (!r.ok) throw new Error(`Bewaren of laden mislukte (${r.status}).`)
+  return r
 }
+const put = (path: string, body: unknown) => api(path, { method: 'PUT', body: JSON.stringify(body) })
 
-export const saveSong = (s: Song) => run('readwrite', o => o.put(s))
-export const deleteSong = (id: string) => run('readwrite', o => o.delete(id))
+export const mediaUrl = (id: string) => `/api/songs/${id}/media`
+
+export async function saveSong(song: Song): Promise<void> {
+  let s = song
+  if (s.source?.kind === 'file' && s.source.blob) {
+    await api(`songs/${s.id}/media`, { method: 'PUT', body: s.source.blob })
+    s = { ...s, source: { kind: 'file', isVideo: s.source.isVideo } }
+  }
+  await put(`songs/${s.id}`, s)
+}
+export const deleteSong = (id: string) => api(`songs/${id}`, { method: 'DELETE' })
+
+/** The first versions kept songs inside the browser. Moves them to disk, once. */
+async function adoptOldSongs() {
+  if (!(await indexedDB.databases?.())?.some(d => d.name === 'galmbak')) return
+  const db = await new Promise<IDBDatabase>((ok, no) => { const r = indexedDB.open('galmbak'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error) })
+  const old = db.objectStoreNames.contains('songs') ? await new Promise<Song[]>((ok, no) => {
+    const r = db.transaction('songs').objectStore('songs').getAll(); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error)
+  }) : []
+  db.close()
+  const there = new Set(((await (await api('songs')).json()) as Song[]).map(s => s.id))
+  for (const s of old) if (!there.has(s.id)) await saveSong(s)
+  indexedDB.deleteDatabase('galmbak')
+}
+let ready: Promise<void> | null = null
+const prepare = () => ready ??= (async () => {
+  await adoptOldSongs().catch(e => console.warn('Oude nummers niet overgenomen', e))
+})()
+
 export async function loadSongs(): Promise<Song[]> {
-  const own = await run<Song[]>('readonly', o => o.getAll())
+  await prepare()
+  const own = (await (await api('songs')).json()) as Song[]
+  scores = await (await api('scores')).json()
   const ids = new Set(own.map(s => s.id))
   return [...own, ...demoSongs.filter(s => !ids.has(s.id))]
     .sort((a, b) => a.artist.localeCompare(b.artist) || a.title.localeCompare(b.title))
@@ -45,7 +64,11 @@ export const loadSettings = (): Settings => ({ ...DEFAULTS, ...read<Partial<Sett
 export const saveSettings = (s: Settings) => localStorage.setItem('galmbak.settings', JSON.stringify(s))
 
 export interface HighScore { name: string; score: number }
-export const highScores = (id: string) => read<HighScore[]>(`galmbak.scores.${id}`, [])
-export function addHighScore(id: string, h: HighScore) {
-  if (h.score > 0) localStorage.setItem(`galmbak.scores.${id}`, JSON.stringify([...highScores(id), h].sort((a, b) => b.score - a.score).slice(0, 5)))
+let scores: Record<string, HighScore[]> = {}
+export const highScores = (id: string) => scores[id] ?? []
+export async function addHighScores(id: string, list: HighScore[]) {
+  // Read first: a tab opened for casting may have added scores in the meantime.
+  scores = await (await api('scores')).json()
+  scores[id] = [...highScores(id), ...list.filter(h => h.score > 0)].sort((a, b) => b.score - a.score).slice(0, 5)
+  await put('scores', scores)
 }

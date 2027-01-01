@@ -14,7 +14,7 @@ export type Track = Line[]
 
 export type Source =
   | { kind: 'youtube'; videoId: string }
-  | { kind: 'file'; blob: Blob; isVideo: boolean }
+  | { kind: 'file'; /** Only until it is saved. */ blob?: Blob; isVideo: boolean }
   | { kind: 'synth' }
 
 export interface Song {

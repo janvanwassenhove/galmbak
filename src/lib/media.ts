@@ -1,5 +1,6 @@
 import { audioContext } from './mics'
 import { trackEnd } from './engine'
+import { mediaUrl } from './store'
 import type { Song } from './types'
 
 /** One clock and one set of controls for YouTube, local files and the built-in synth. */
@@ -79,9 +80,9 @@ async function youtube(host: HTMLElement, videoId: string, onError: (m: string) 
   }
 }
 
-function file(host: HTMLElement, blob: Blob, isVideo: boolean, onError: (m: string) => void): Media {
+function file(host: HTMLElement, id: string, blob: Blob | undefined, isVideo: boolean, onError: (m: string) => void): Media {
   const el = document.createElement(isVideo ? 'video' : 'audio')
-  const url = URL.createObjectURL(blob)
+  const url = blob ? URL.createObjectURL(blob) : mediaUrl(id)
   el.src = url
   el.onerror = () => onError('Dit bestand kan de browser niet afspelen. MP3, M4A, MP4 en WebM werken.')
   host.replaceChildren(el)
@@ -94,7 +95,7 @@ function file(host: HTMLElement, blob: Blob, isVideo: boolean, onError: (m: stri
     playing: () => !el.paused && el.readyState > 2,
     ended: () => el.ended,
     title: () => '',
-    destroy: () => { el.pause(); el.removeAttribute('src'); URL.revokeObjectURL(url); el.remove() },
+    destroy: () => { el.pause(); el.removeAttribute('src'); if (blob) URL.revokeObjectURL(url); el.remove() },
   }
 }
 
@@ -145,6 +146,6 @@ function synth(song: Song): Media {
 export async function openMedia(song: Song, host: HTMLElement, onError: (m: string) => void): Promise<Media> {
   if (!song.source) throw new Error('Aan dit nummer hangt nog geen video. Koppel er eerst een.')
   if (song.source.kind === 'youtube') return youtube(host, song.source.videoId, onError)
-  if (song.source.kind === 'file') return file(host, song.source.blob, song.source.isVideo, onError)
+  if (song.source.kind === 'file') return file(host, song.id, song.source.blob, song.source.isVideo, onError)
   return synth(song)
 }

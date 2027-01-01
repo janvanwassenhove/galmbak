@@ -2,18 +2,18 @@
 
 Zingen met score in de browser, op je eigen YouTube-video's. Werktitel.
 
-## Starten
+## Installeren
 
-1. Installeer [Node.js](https://nodejs.org) 22 of nieuwer.
-2. Windows: dubbelklik `start-windows.bat`. Mac of Linux: `./start-mac-linux.sh`.
-3. Galmbak opent op http://localhost:5179. Gebruik Chrome of Edge.
+Haal `Galmbak-Setup-….exe` van de [laatste release](https://github.com/janvanwassenhove/galmbak/releases/latest) en voer hem uit.
+Windows waarschuwt omdat de installer niet ondertekend is: kies **Meer informatie** → **Toch uitvoeren**.
+Daarna meldt Galmbak zelf wanneer er een update is. Je nummers blijven bij een update staan.
 
 ## Op de tv
 
-- **HDMI** heeft de minste vertraging en is de beste keuze.
-- **Casten**: Chrome-menu → Casten → bron "Tabblad". Cast het tabblad en niet de YouTube-video zelf,
-  anders zijn tekst en noten weg. De micro's blijven aan de pc.
-- Ga daarna naar **Micro's** → **Meet automatisch** met micro 1 bij de tv-luidspreker.
+- **HDMI** heeft de minste vertraging en is de beste keuze. Het gewone venster volstaat.
+- **Casten**: klik **Naar tv**. Galmbak opent in Chrome met dezelfde nummers. Kies daar menu → Casten → bron "Tabblad".
+  Cast niet de YouTube-video zelf, anders zijn tekst en noten weg. Laat het Galmbak-venster open; de micro's blijven aan de pc.
+- Ga daarna in dat Chrome-tabblad naar **Micro's** → **Meet automatisch** met micro 1 bij de tv-luidspreker.
 - Zet de **drempel** net boven het geluid van de tv, anders zingt de tv mee voor punten.
 
 ## Meerdere micro's
@@ -36,6 +36,10 @@ Spatie: pauze. S: intro overslaan. ← →: tekst vroeger of later. Esc: stoppen
 
 ## Goed om te weten
 
-- Nummers en scores staan in deze browser op deze pc. Exporteer een nummer als UltraStar-bestand om het te bewaren.
+- Nummers en scores staan op deze pc in `%APPDATA%\Galmbak\library`. Microkeuze en vertraging gelden per venster: de app en Chrome onthouden elk hun eigen instelling.
 - Sommige muzieklabels blokkeren afspelen buiten YouTube. Neem dan een karaoke- of lyricversie.
-- `npm test` draait de tests van songformaat, toonherkenning, score en feestregels.
+
+## Ontwikkelen
+
+`npm install`, dan `npm run dev` (browser), `npm run app` (app-venster) of `npm test`. Nummers staan dan in `data/`, of bij `npm run app`
+in de map van de app. Elke push naar `main` bouwt en publiceert een release; verhoog in `package.json` alleen MAJOR.MINOR.

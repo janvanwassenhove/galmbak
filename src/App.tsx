@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { addHighScore, loadSettings, loadSongs, saveSettings, type Settings } from './lib/store'
+import { addHighScores, loadSettings, loadSongs, saveSettings, type Settings } from './lib/store'
 import type { Mode, Song } from './lib/types'
+import { DesktopButtons, UpdateBanner } from './Desktop'
 import { AddSong } from './screens/AddSong'
 import { EditSong } from './screens/EditSong'
 import { Library } from './screens/Library'
@@ -18,7 +19,7 @@ export function App() {
   const [songs, setSongs] = useState<Song[]>([]), [failed, setFailed] = useState('')
   const [settings, setSettings] = useState<Settings>(loadSettings)
   const refresh = useCallback(() => loadSongs().then(setSongs, e => setFailed(`De nummers laden niet: ${e}`)), [])
-  useEffect(() => { void refresh(); void navigator.storage?.persist?.() }, [refresh])
+  useEffect(() => { void refresh() }, [refresh])
   const change = (s: Settings) => { setSettings(s); saveSettings(s) }
   const home = () => { void refresh(); setView({ at: 'songs' }) }
   const full = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()
@@ -27,8 +28,7 @@ export function App() {
     const { gig } = view
     return <Stage {...gig} settings={settings} onQuit={home} onDone={scores => {
       // Scores from a short, a race or a joint effort are not comparable with a full song.
-      if (!gig.short && gig.mode !== 'race' && gig.mode !== 'coop') scores.forEach((score, i) => addHighScore(gig.song.id, { name: gig.acts[i].label, score }))
-      void refresh()
+      if (!gig.short && gig.mode !== 'race' && gig.mode !== 'coop') void addHighScores(gig.song.id, scores.map((score, i) => ({ name: gig.acts[i].label, score }))).catch(e => setFailed((e as Error).message))
       setView({ at: 'result', gig, scores })
     }} />
   }
@@ -38,8 +38,10 @@ export function App() {
         <b className="logo">Galmbak</b>
         {([['songs', 'Nummers'], ['party', 'Feest'], ['mics', 'Micro’s']] as const).map(([at, l]) =>
           <button key={at} aria-current={view.at === at ? 'page' : undefined} onClick={() => { void refresh(); setView({ at }) }}>{l}</button>)}
-        <button className="push" onClick={() => void full()}>Volledig scherm</button>
+        <span className="push" /><DesktopButtons />
+        <button onClick={() => void full()}>Volledig scherm</button>
       </nav>
+      <UpdateBanner />
       {failed && <p className="hint warn">{failed}</p>}
       {view.at === 'songs' && <Library songs={songs} settings={settings} onSettings={change} onAdd={() => setView({ at: 'add' })}
         onEdit={song => setView({ at: 'edit', song, tap: false })} onSing={(song, acts, mode, short) => setView({ at: 'sing', gig: { song, acts, mode, short } })} />}

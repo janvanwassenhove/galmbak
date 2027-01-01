@@ -1,0 +1,54 @@
+name: Windows installer
+
+# Every push to main builds the installer and publishes it as a release. Installed copies
+# find it there. package.json holds MAJOR.MINOR; the patch is this workflow's run number.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-release
+
+jobs:
+  release:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - name: Stamp version
+        run: |
+          VERSION="$(node -p "require('./package.json').version.split('.').slice(0,2).join('.')").${{ github.run_number }}"
+          npm version "$VERSION" --no-git-tag-version --allow-same-version
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+      - name: Build installer
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
+        run: npm run dist
+      - name: Start the packed app once
+        shell: pwsh
+        timeout-minutes: 3
+        env: { GALMBAK_SMOKE: '1' }
+        run: |
+          $p = Start-Process release/win-unpacked/Galmbak.exe -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Galmbak did not start: $($p.ExitCode)" }
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          grep -q "Galmbak-Setup-$VERSION.exe" release/latest.yml
+          # Without this file the installed app does not know where to look for updates.
+          grep -q "repo: galmbak" release/win-unpacked/resources/app-update.yml
+          printf '%s\n' "$MESSAGE" > notes.md
+          gh release create "v$VERSION" --target "$GITHUB_SHA" --latest --title "Galmbak $VERSION" --notes-file notes.md \
+            "release/Galmbak-Setup-$VERSION.exe" "release/Galmbak-Setup-$VERSION.exe.blockmap" release/latest.yml
