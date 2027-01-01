@@ -1,0 +1,66 @@
+/* Read from a couch: big type, strong contrast, few things at once. */
+:root { --bg: #122b26; --deep: #0b1d1a; --panel: #1b3c35; --line: #356257; --cream: #fff3d6; --soft: #b9cbbd; --gold: #ffc233; --tomato: #ff6a45;
+  font: 18px/1.5 'Rubik Variable', system-ui, sans-serif; color: var(--cream); background: var(--bg); color-scheme: dark }
+* { box-sizing: border-box }
+body { margin: 0; min-height: 100vh; background: var(--bg) }
+h1, h2, .logo, .big-round { font-family: 'Bowlby One', sans-serif; font-weight: 400; line-height: 1.1; margin: 0; text-wrap: balance }
+h1 { font-size: clamp(1.8rem, 3.4vw, 3.2rem) } h2 { font-size: 1.7rem }
+h3 { margin: 1.4rem 0 .5rem; font-size: 1.05rem } p { margin: .4rem 0 }
+button, .button { font: inherit; font-weight: 600; color: var(--cream); background: var(--panel); border: 2px solid var(--line); border-radius: 12px; padding: .5rem 1rem; cursor: pointer; text-decoration: none; display: inline-block }
+button:hover:not(:disabled), .button:hover { border-color: var(--gold) }
+button:disabled { opacity: .45; cursor: default }
+button[aria-pressed=true] { background: var(--cream); color: var(--deep); border-color: var(--cream) }
+button.main { background: var(--gold); border-color: var(--gold); color: var(--deep) }
+button.danger { border-color: var(--tomato) }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px }
+input, textarea { font: inherit; color: var(--cream); background: var(--deep); border: 2px solid var(--line); border-radius: 10px; padding: .5rem .8rem; width: 100%; min-width: 0 }
+input[type=checkbox] { width: auto; accent-color: var(--gold) } input[type=range] { padding: 0; border: 0; accent-color: var(--gold) }
+label { display: block; margin: .8rem 0 } label > input, label > textarea { margin-top: .3rem }
+.check { display: flex; gap: .6rem; align-items: center } .check input { margin: 0 }
+.inline { display: flex; align-items: center; gap: .6rem; margin: 0; white-space: nowrap } .inline input { width: 6.5rem; margin: 0 }
+nav { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding: 1rem 2rem; background: var(--deep) }
+nav button { background: none; border-color: transparent } nav button[aria-current] { background: var(--panel); border-color: var(--line) }
+.logo { font-size: 1.6rem; color: var(--gold); margin-right: 1rem } .push { margin-left: auto }
+main { padding: 2rem; max-width: 1500px; margin: auto } main.narrow { max-width: 860px }
+.head { display: flex; flex-wrap: wrap; gap: .8rem; align-items: center; margin-bottom: 1.5rem } .head h1 { margin-right: auto } .head input { width: 18rem }
+.row { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin: .5rem 0 } .row.end { justify-content: flex-end; margin-top: 1.5rem } .row.center { justify-content: center }
+.row > input { flex: 1 1 8rem } .two { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem }
+.hint { color: var(--soft) } .warn { color: #ffb199 } .empty { color: var(--soft); text-align: center; padding: 3rem }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 1.2rem } .grid.three { grid-template-columns: repeat(auto-fit, minmax(200px, 300px)); justify-content: center; margin: 1rem 0 }
+.song { background: none; border: 0; padding: 0; text-align: left; display: flex; flex-direction: column; font-weight: 400 }
+.song b { font-size: 1.15rem; margin-top: .5rem; line-height: 1.25 } .song > span { color: var(--soft) } .song:hover .cover { outline: 4px solid var(--gold) }
+.cover { position: relative; aspect-ratio: 16/9; border-radius: 14px; background: var(--c); overflow: hidden; display: grid; place-items: center; color: var(--deep); width: 100% }
+.cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover } .cover span { font: 4.5rem 'Bowlby One' }
+.tags { display: flex; gap: .4rem } .tags i { font-style: normal; font-size: .8rem; border: 1px solid var(--line); border-radius: 6px; padding: 0 .4rem; margin-top: .3rem }
+.veil { position: fixed; inset: 0; background: rgba(6, 16, 14, .8); display: grid; place-items: center; padding: 1rem; overflow: auto; z-index: 5 }
+.card { background: var(--bg); border: 2px solid var(--line); border-radius: 20px; padding: 1.8rem; width: min(100%, 520px) } .card.wide { width: min(100%, 720px) }
+.setup-head { display: flex; gap: 1.2rem; align-items: center } .setup-head .cover { width: 180px; flex: none } .setup-head .cover span { font-size: 3rem }
+.scores { margin: 0; padding-left: 1.4rem } .scores li span { display: inline-block; min-width: 12rem }
+.box { border: 2px solid var(--line); border-radius: 16px; padding: 1rem 1.3rem 1.2rem; margin: 1.2rem 0 } .box h3 { margin: 0 } .box.next { border-color: var(--gold) }
+.hits { list-style: none; padding: 0; margin: 1rem 0; display: grid; gap: .5rem } .hits button { width: 100%; display: flex; justify-content: space-between; gap: 1rem; text-align: left } .hits span { color: var(--soft); font-weight: 400; white-space: nowrap }
+.device { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem }
+.meter { display: grid; grid-template-columns: minmax(8rem, 1fr) 2fr 3rem; gap: 1rem; align-items: center; margin: .6rem 0 } .meter b { color: var(--c) }
+.meter .track { height: 18px; background: var(--deep); border-radius: 9px; position: relative; overflow: hidden } .meter i { position: absolute; inset: 0; background: var(--c); transform: scaleX(0); transform-origin: left } .meter u { position: absolute; top: 0; bottom: 0; width: 3px; background: var(--cream) }
+
+.stage { position: fixed; inset: 0; background: var(--deep); display: grid; grid-template-rows: minmax(0, 1.05fr) minmax(0, 1fr) auto }
+.stage-top { display: grid; grid-template-columns: 1fr auto 1fr; min-height: 0; padding: 1.2vh 1.2vw 0 } .stage-top.single { grid-template-columns: auto; justify-content: center }
+.screen { height: 100%; aspect-ratio: 16/9; max-width: 62vw; border-radius: 14px; overflow: hidden; background: #000; position: relative } .screen.synth, .screen.file { background: var(--panel) }
+.host, .host > * { width: 100%; height: 100%; display: block; border: 0 } .host video { position: relative; z-index: 1 }
+.title-card { position: absolute; inset: 0; display: grid; place-content: center; text-align: center } .title-card h2 { font-size: 3.4vw; color: var(--gold) } .title-card p { font-size: 1.5vw }
+.acts { display: flex; flex-direction: column; justify-content: center; gap: 2vh; padding-right: 1.5vw } .acts.right { align-items: flex-end; text-align: right; padding: 0 0 0 1.5vw }
+.act { display: flex; flex-direction: column; color: var(--c) } .act-name { font-size: 1.5vw; font-weight: 700; color: var(--cream); overflow-wrap: anywhere; line-height: 1.15 } .act-score { font: 3.6vw/1.1 'Bowlby One'; font-variant-numeric: tabular-nums } .act-praise { font-size: 1.5vw; font-weight: 700; min-height: 1.5em; opacity: 0 }
+.notes { width: 100%; height: 100%; display: block; min-height: 0 }
+.stage-bar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding: .5rem 1.2vw; background: var(--bg); font-size: .85rem } .stage-bar > span { margin-right: auto; color: var(--soft) } .stage-bar > span b { color: var(--cream); margin-right: .5rem } .stage-bar button { padding: .25rem .7rem }
+.tap { display: grid; place-content: center; text-align: center; padding: 1rem; cursor: pointer; user-select: none; touch-action: none } .tap-line { font: clamp(1.5rem, 4vw, 4rem)/1.2 'Bowlby One'; white-space: pre-wrap } .tap .past { color: var(--gold) } .tap .now { background: var(--tomato); border-radius: 8px } .tap-next { color: var(--soft); font-size: 1.5rem }
+
+.results, .party { text-align: center } .podium { display: flex; justify-content: center; align-items: flex-end; gap: 2vw; height: 52vh; margin: 2rem 0 }
+.place { height: 100%; width: min(22vw, 260px); display: flex; flex-direction: column; justify-content: flex-end; gap: .6rem } .place strong { font-size: 1.3rem; line-height: 1.2; min-height: 2.4em }
+.pillar { height: var(--h); min-height: 5.5rem; background: var(--c); color: var(--deep); border-radius: 16px 16px 0 0; padding-top: 1rem; transform-origin: bottom; animation: rise .9s cubic-bezier(.2, .9, .3, 1.1) } .pillar b { font: 2rem 'Bowlby One'; display: block } .pillar span { font-weight: 700; font-size: 1.2rem }
+@keyframes rise { from { transform: scaleY(0) } }
+.teams { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; margin: 1rem 0 } .team { border: 3px solid var(--c); border-radius: 16px; padding: .8rem; display: grid; gap: .5rem } .team > input { font-weight: 700 }
+.modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: .7rem } .modes button { text-align: left; display: flex; flex-direction: column; justify-content: flex-start } .modes span { font-weight: 400; font-size: .9rem }
+.standings { display: flex; flex-wrap: wrap; justify-content: center; gap: 2rem; font-weight: 600 } .standings b { color: var(--c); font-size: 1.4rem }
+.big-round { color: var(--soft); font-size: 1.3rem; margin: 1.5rem 0 .8rem } .ticket { background: var(--cream); color: var(--deep); border-radius: 18px; padding: 1.4rem 2rem; display: inline-block; max-width: 640px }
+.up { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.5rem; margin: 2rem 0 } .up div { background: var(--c); color: var(--deep); border-radius: 18px; padding: 1.2rem 2rem; display: grid } .up b { font: 2rem 'Bowlby One' }
+@media (max-width: 720px) { main { padding: 1rem } .two { grid-template-columns: 1fr } .meter { grid-template-columns: 1fr 3rem } .meter .track { grid-row: 2; grid-column: 1/-1 } }
+@media (prefers-reduced-motion: reduce) { .pillar { animation: none } }

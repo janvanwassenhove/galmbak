@@ -1,0 +1,184 @@
+import { useEffect, useRef, useState } from 'react'
+import { drawStage } from '../lib/draw'
+import { openMedia, type Media } from '../lib/media'
+import { median, openMics } from '../lib/mics'
+import { deleteSong, saveSong, type Settings } from '../lib/store'
+import type { Note, Song, Track } from '../lib/types'
+import { toUltrastar, youtubeId } from '../lib/ultrastar'
+
+type Job = 'tap' | 'melody'
+
+export function EditSong({ song, settings, tapFirst, onChange, onBack, onTry }: {
+  song: Song; settings: Settings; tapFirst: boolean; onChange(s: Song): void; onBack(): void; onTry(s: Song): void
+}) {
+  const [job, setJob] = useState<Job | null>(null), [link, setLink] = useState(''), [sure, setSure] = useState(false)
+  const own = song.addedAt > 0
+  const change = (p: Partial<Song>) => { const s = { ...song, ...p }; void saveSong(s); onChange(s) }
+  if (job) return <Record song={song} settings={settings} job={job} onBack={() => setJob(null)} onSave={tracks => { change({ tracks }); setJob(null) }} />
+  const notes = song.tracks.flat(2), sung = notes.filter(n => n.pitch !== null).length
+  const id = youtubeId(link)
+  const download = () => {
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(new Blob([toUltrastar(song)], { type: 'text/plain' }))
+    a.download = `${song.artist} - ${song.title}.txt`.replace(/[\\/:*?"<>|]/g, '')
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+  }
+  return (
+    <main className="narrow">
+      <div className="head"><h1>{song.title}</h1><button onClick={onBack}>Terug</button></div>
+      <div className="two">
+        <label>Artiest<input value={song.artist} onChange={e => change({ artist: e.target.value })} /></label>
+        <label>Titel<input value={song.title} onChange={e => change({ title: e.target.value })} /></label>
+      </div>
+      <section className="box">
+        <h3>Video</h3>
+        <p>{song.source?.kind === 'youtube' ? `YouTube: ${song.source.videoId}` : song.source?.kind === 'file' ? 'Een bestand van je pc.' : song.source ? 'Ingebouwd voorbeeld.' : 'Nog geen video gekoppeld.'}</p>
+        <div className="row">
+          <input className="grow" aria-label="Andere YouTube-link" placeholder="Plak een YouTube-link" value={link} onChange={e => setLink(e.target.value)} />
+          <button disabled={!id} onClick={() => { change({ source: { kind: 'youtube', videoId: id! } }); setLink('') }}>Koppel</button>
+        </div>
+      </section>
+      {song.source && <>
+        <section className={`box ${tapFirst ? 'next' : ''}`}>
+          <h3>Timing</h3>
+          <p>{tapFirst ? 'Deze tekst heeft nog geen timing. Tik één keer mee met de muziek.' : 'Loopt de tekst niet per lettergreep mee? Tik hem opnieuw in.'}</p>
+          <div className="row">
+            <button className={tapFirst ? 'main' : ''} onClick={() => setJob('tap')}>Tik de timing mee</button>
+            <label className="inline">Verschuif tekst (s)
+              <input type="number" step="0.05" value={song.offset} onChange={e => change({ offset: Number(e.target.value) || 0 })} /></label>
+          </div>
+        </section>
+        <section className="box">
+          <h3>Melodie</h3>
+          <p>{sung ? `${sung} van ${notes.length} lettergrepen hebben een toon.` : 'Nog geen melodie: nu telt alleen of je op het juiste moment zingt.'} Laat de beste zanger het nummer één keer voorzingen. Dat wordt de melodie voor iedereen.</p>
+          <button onClick={() => setJob('melody')}>Zing de melodie in</button>
+        </section>
+      </>}
+      <div className="row end">
+        {own && <button className="danger" onClick={() => sure ? void deleteSong(song.id).then(onBack) : setSure(true)}>{sure ? 'Zeker? Klik nog eens' : 'Verwijder'}</button>}
+        <button onClick={download}>Exporteer als UltraStar</button>
+        {song.source && <button className="main" onClick={() => onTry(song)}>Zingen</button>}
+      </div>
+    </main>
+  )
+}
+
+/** Plays the song once while timing is tapped, or while a voice fills in the tones. */
+function Record({ song, settings, job, onSave, onBack }: { song: Song; settings: Settings; job: Job; onSave(t: Track[]): void; onBack(): void }) {
+  const host = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null)
+  const media = useRef<Media | null>(null)
+  const [part, setPart] = useState(0)
+  const [notes, setNotes] = useState<Note[]>(() => song.tracks[0].flat().map(n => ({ ...n })))
+  const at = useRef(0), held = useRef<number | null>(null)
+  const samples = useRef<Map<number, number[]>>(new Map())
+  const [cursor, setCursor] = useState(0), [error, setError] = useState(''), [filled, setFilled] = useState(0)
+  const track = song.tracks[part]
+  const live = useRef(notes); live.current = notes
+
+  useEffect(() => {
+    let stop = false, raf = 0, close = () => {}
+    void (async () => {
+      try {
+        const mics = job === 'melody' ? await openMics([settings.mics[0]]) : null
+        if (mics) close = mics.close
+        if (stop) return close()
+        const m = await openMedia(song, host.current!, setError)
+        if (stop) return m.destroy()
+        media.current = m
+        m.play()
+        const frame = () => {
+          if (stop) return
+          raf = requestAnimationFrame(frame)
+          const t = m.time() - song.offset
+          if (mics && m.playing()) {
+            const h = mics.mics[0].hear(settings.gate), sung = t - settings.latency
+            const i = live.current.findIndex(n => sung >= n.t && sung < n.t + n.d)
+            if (i >= 0 && h.midi !== null) {
+              const list = samples.current.get(i) ?? []
+              list.push(h.midi)
+              samples.current.set(i, list)
+              if (list.length === 4) setFilled(f => f + 1)
+            }
+          }
+          if (canvas.current) drawStage(canvas.current, [{ track, lanes: [] }], t, 'classic')
+        }
+        frame()
+      } catch (e) { close(); if (!stop) setError((e as Error).message) }
+    })()
+    return () => { stop = true; cancelAnimationFrame(raf); close(); media.current?.destroy(); media.current = null }
+  }, [part]) // eslint-disable-line
+
+  // Tapped times are only rhythm of the hand: no mic involved, so no mic delay either.
+  const now = () => media.current!.time() - song.offset
+  const down = () => { if (held.current !== null || at.current >= live.current.length || !media.current?.playing()) return; held.current = now() }
+  const up = () => {
+    if (held.current === null) return
+    const i = at.current, t = held.current, d = Math.max(0.08, now() - t)
+    held.current = null
+    setNotes(ns => ns.map((n, j) => j === i ? { ...n, t, d } : n))
+    at.current = i + 1; setCursor(i + 1)
+  }
+  const starts = track.map((_, i) => track.slice(0, i).reduce((s, l) => s + l.length, 0))
+  const line = Math.max(0, starts.findLastIndex(s => s <= Math.min(cursor, notes.length - 1)))
+  const back = () => {
+    const l = cursor > starts[line] ? line : Math.max(0, line - 1)
+    const i = starts[l]
+    media.current?.seek((i ? live.current[i - 1].t : live.current[0].t) - 2 + song.offset)
+    held.current = null; at.current = i; setCursor(i)
+  }
+  useEffect(() => {
+    if (job !== 'tap') return
+    const kd = (e: KeyboardEvent) => { if (e.key === ' ') { e.preventDefault(); if (!e.repeat) down() } else if (e.key === 'Backspace') { e.preventDefault(); back() } }
+    const ku = (e: KeyboardEvent) => { if (e.key === ' ') { e.preventDefault(); up() } }
+    addEventListener('keydown', kd); addEventListener('keyup', ku)
+    return () => { removeEventListener('keydown', kd); removeEventListener('keyup', ku) }
+  })
+
+  const finish = () => {
+    let out = notes
+    if (job === 'tap') {
+      // Untouched syllables after the last tap move along with it, so the song stays in order.
+      const last = at.current
+      if (last > 0 && last < out.length) {
+        const shift = out[last - 1].t + out[last - 1].d + 0.1 - track.flat()[last].t
+        out = out.map((n, i) => i >= last ? { ...n, t: n.t + Math.max(0, shift) } : n)
+      }
+      // A tap held too long must not run into the next syllable.
+      out = out.map((n, i) => out[i + 1] && n.t + n.d > out[i + 1].t ? { ...n, d: Math.max(0.05, out[i + 1].t - n.t) } : n)
+    } else {
+      out = out.map((n, i) => {
+        const s = samples.current.get(i)
+        return s && s.length >= 4 ? { ...n, pitch: Math.round(median(s)), type: n.type === 'rap' ? 'normal' : n.type } : n
+      })
+    }
+    const tracks = song.tracks.map((t, i) => i === part ? starts.map((s, j) => out.slice(s, s + track[j].length)) : t)
+    onSave(tracks)
+  }
+  const choose = (i: number) => { samples.current.clear(); setFilled(0); at.current = 0; setCursor(0); setNotes(song.tracks[i].flat().map(n => ({ ...n }))); setPart(i) }
+
+  return (
+    <div className="stage">
+      <div className="stage-top single"><div className={`screen ${song.source?.kind}`}><div className="host" ref={host} />
+        {song.source?.kind !== 'youtube' && <div className="title-card"><h2>{song.title}</h2></div>}</div></div>
+      {job === 'melody' ? <canvas className="notes" ref={canvas} /> : (
+        <div className="tap" data-testid="tap" onPointerDown={down} onPointerUp={up}>
+          <p className="tap-line">{track[line].map((n, i) => {
+            const k = starts[line] + i
+            return <span key={k} className={k < cursor ? 'past' : k === cursor ? 'now' : ''}>{n.text}</span>
+          })}</p>
+          <p className="tap-next">{track[line + 1]?.map(n => n.text).join('') ?? ''}</p>
+        </div>)}
+      <div className="stage-bar">
+        <span><b>{job === 'tap' ? 'Timing' : 'Melodie'}</b> {job === 'tap'
+          ? `Houd spatie in zolang je een lettergreep hoort. Backspace: regel opnieuw. ${cursor}/${notes.length}`
+          : `Zing mee, liefst met hoofdtelefoon. ${filled}/${notes.length} lettergrepen gehoord.`}</span>
+        {song.tracks.length > 1 && song.tracks.map((_, i) => <button key={i} aria-pressed={part === i} onClick={() => choose(i)}>Stem {i + 1}</button>)}
+        {job === 'tap' && <button onClick={back}>Regel opnieuw</button>}
+        <button onClick={onBack}>Annuleer</button>
+        <button className="main" disabled={job === 'tap' ? !cursor : !filled} onClick={finish}>Bewaar</button>
+      </div>
+      {error && <div className="veil"><div className="card" role="alert"><h2>Dat lukt niet</h2><p>{error}</p><button className="main" onClick={onBack}>Terug</button></div></div>}
+    </div>
+  )
+}

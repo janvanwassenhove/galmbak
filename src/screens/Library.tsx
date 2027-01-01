@@ -1,0 +1,91 @@
+import { useMemo, useState } from 'react'
+import { MODES } from '../lib/engine'
+import { highScores, type Settings } from '../lib/store'
+import { COLORS, type Mode, type Song } from '../lib/types'
+import type { Act } from './Stage'
+
+export const Cover = ({ song }: { song: Song }) => {
+  const hue = [...song.title].reduce((a, c) => a + c.charCodeAt(0), 0) % 4
+  return (
+    <div className="cover" style={{ '--c': COLORS[hue] } as React.CSSProperties}>
+      {song.source?.kind === 'youtube'
+        ? <img src={`https://i.ytimg.com/vi/${song.source.videoId}/mqdefault.jpg`} alt="" loading="lazy" onError={e => { e.currentTarget.hidden = true }} />
+        : null}
+      <span>{song.title.slice(0, 1)}</span>
+    </div>
+  )
+}
+
+const tags = (s: Song) => [
+  !s.source && 'geen video',
+  s.tracks.length > 1 && 'duet',
+  s.tracks.flat(2).every(n => n.pitch === null) && 'alleen ritme',
+].filter(Boolean) as string[]
+
+interface Props {
+  songs: Song[]; settings: Settings; onSettings(s: Settings): void
+  onSing(song: Song, acts: Act[], mode: Mode, short: boolean): void; onEdit(s: Song): void; onAdd(): void
+}
+
+export function Library({ songs, settings, onSettings, onSing, onEdit, onAdd }: Props) {
+  const [q, setQ] = useState(''), [pick, setPick] = useState<Song | null>(null)
+  const shown = useMemo(() => songs.filter(s => `${s.artist} ${s.title}`.toLowerCase().includes(q.toLowerCase())), [songs, q])
+  const ready = shown.filter(s => s.source)
+  return (
+    <main>
+      <div className="head">
+        <h1>Wat zingen we?</h1>
+        <input type="search" placeholder="Zoek op titel of artiest" aria-label="Zoek" value={q} onChange={e => setQ(e.target.value)} />
+        <button disabled={!ready.length} onClick={() => setPick(ready[Math.floor(Math.random() * ready.length)])}>Verras me</button>
+        <button className="main" onClick={onAdd}>Nummer toevoegen</button>
+      </div>
+      <div className="grid">
+        {shown.map(s => (
+          <button className="song" key={s.id} onClick={() => s.source ? setPick(s) : onEdit(s)}>
+            <Cover song={s} /><b>{s.title}</b><span>{s.artist}</span>
+            <span className="tags">{tags(s).map(t => <i key={t}>{t}</i>)}</span>
+          </button>
+        ))}
+      </div>
+      {!shown.length && <p className="empty">Niets gevonden. Voeg het nummer zelf toe met een YouTube-link.</p>}
+      {pick && <Setup song={pick} settings={settings} onSettings={onSettings} onClose={() => setPick(null)} onEdit={() => onEdit(pick)}
+        onGo={(a, m, s) => onSing(pick, a, m, s)} />}
+    </main>
+  )
+}
+
+function Setup({ song, settings, onSettings, onClose, onEdit, onGo }: {
+  song: Song; settings: Settings; onSettings(s: Settings): void; onClose(): void; onEdit(): void
+  onGo(a: Act[], m: Mode, short: boolean): void
+}) {
+  const max = Math.max(1, Math.min(4, settings.mics.length))
+  const [count, setCount] = useState(Math.min(max, Math.max(1, song.tracks.length)))
+  const [mode, setMode] = useState<Mode>('classic'), [short, setShort] = useState(false)
+  const scores = highScores(song.id)
+  const modes = (Object.keys(MODES) as Mode[]).filter(m => m !== 'pass' && (count > 1 || (m !== 'coop' && m !== 'race')))
+  const active = modes.includes(mode) ? mode : 'classic'
+  const go = () => onGo(Array.from({ length: count }, (_, i) => {
+    const name = settings.names[i].trim() || `Speler ${i + 1}`
+    return { names: [name], label: name, color: COLORS[i], mic: i }
+  }), active, short)
+  return (
+    <div className="veil" onClick={e => e.target === e.currentTarget && onClose()}>
+      <div className="card wide" role="dialog" aria-label={song.title}>
+        <div className="setup-head"><Cover song={song} /><div><h2>{song.title}</h2><p>{song.artist}</p></div></div>
+        <h3>Wie zingt?</h3>
+        <div className="row">{Array.from({ length: max }, (_, i) => <button key={i} aria-pressed={count === i + 1} onClick={() => setCount(i + 1)}>{i + 1}</button>)}</div>
+        <div className="row">{Array.from({ length: count }, (_, i) => (
+          <input key={i} aria-label={`Naam ${i + 1}`} style={{ borderColor: COLORS[i] }} value={settings.names[i]}
+            onChange={e => onSettings({ ...settings, names: settings.names.map((n, j) => j === i ? e.target.value : n) })} />))}
+        </div>
+        {max === 1 && <p className="hint">Er is één micro ingesteld. Meer spelers? Voeg ze toe bij Micro’s.</p>}
+        <h3>Hoe?</h3>
+        <div className="row">{modes.map(m => <button key={m} aria-pressed={active === m} onClick={() => setMode(m)}>{MODES[m].name}</button>)}</div>
+        <p className="hint">{MODES[active].rule}</p>
+        <label className="check"><input type="checkbox" checked={short} onChange={e => setShort(e.target.checked)} /> Korte versie (ruim een minuut)</label>
+        {scores.length > 0 && <><h3>Beste scores</h3><ol className="scores">{scores.map((s, i) => <li key={i}><span>{s.name}</span><b>{s.score}</b></li>)}</ol></>}
+        <div className="row end"><button onClick={onEdit}>Bewerk</button><button onClick={onClose}>Sluit</button><button className="main" onClick={go}>Zingen!</button></div>
+      </div>
+    </div>
+  )
+}

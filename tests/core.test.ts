@@ -1,0 +1,103 @@
+import { expect, test } from 'vitest'
+import { MAX_SCORE, Singer, turnOf } from '../src/lib/engine'
+import { demoSongs } from '../src/lib/demo'
+import { parseLrc, splitVideoTitle, syllables } from '../src/lib/lyrics'
+import { SmoothClock } from '../src/lib/media'
+import { drawModes, roundPoints } from '../src/lib/party'
+import { detectPitch } from '../src/lib/pitch'
+import { parseUltrastar, toUltrastar, youtubeId } from '../src/lib/ultrastar'
+
+const TXT = `#TITLE:Test
+#ARTIST:Iemand
+#BPM:300
+#GAP:1000
+#VIDEO:v=abcdefghijk,co=x.jpg
+#VIDEOGAP:2
+: 0 4 0 Hal
+* 4 4 2 lo
+- 10
+R 12 4 0 ja
+E`
+
+test('reads UltraStar timing, pitch and the USDB video tag', () => {
+  const { song } = parseUltrastar(TXT)
+  expect(song.source).toEqual({ kind: 'youtube', videoId: 'abcdefghijk' })
+  // The video starts two seconds ahead of the song, so the notes come two seconds later in it.
+  expect(song.offset).toBe(2)
+  expect(song.tracks[0].map(l => l.length)).toEqual([2, 1])
+  expect(song.tracks[0][0][1]).toMatchObject({ t: 1.2, d: 0.2, pitch: 62, type: 'golden' })
+  expect(song.tracks[0][1][0].pitch).toBeNull()
+})
+
+test('relative files, duets and export survive a round trip', () => {
+  const rel = parseUltrastar('#BPM:300\n#GAP:0\n#RELATIVE:yes\n: 0 2 0 a\n- 4 4\n: 0 2 0 b\nE').song
+  expect(rel.tracks[0][1][0].t).toBeCloseTo(0.2)
+  const duet = parseUltrastar('#BPM:300\nP1\n: 0 2 0 a\nP2\n: 8 2 5 b\nE').song
+  expect(duet.tracks).toHaveLength(2)
+  const back = parseUltrastar(toUltrastar(parseUltrastar(TXT).song)).song
+  expect(back.offset).toBe(0)
+  expect(back.tracks[0][0][1].t).toBeCloseTo(3.2, 1)
+  expect(back.tracks[0][0][1].pitch).toBe(62)
+})
+
+test('recognises YouTube links', () => {
+  for (const s of ['https://www.youtube.com/watch?v=abcdefghijk&t=3', 'https://youtu.be/abcdefghijk?si=x', 'https://youtube.com/shorts/abcdefghijk', 'https://music.youtube.com/watch?list=a&v=abcdefghijk'])
+    expect(youtubeId(s)).toBe('abcdefghijk')
+  expect(youtubeId('https://example.com')).toBeNull()
+})
+
+test('timed lyrics become lines with syllables', () => {
+  const t = parseLrc('[ar:x]\n[00:10.50]Hallo daar\n[00:14.00]\n[01:02.00]Nog een regel')
+  expect(t).toHaveLength(2)
+  expect(t[0][0].t).toBe(10.5)
+  expect(t[0].map(n => n.text).join('')).toBe('Hallo daar')
+  expect(t[0].at(-1)!.t + t[0].at(-1)!.d).toBeLessThan(14)
+  expect(syllables('klokken')).toEqual(['klok', 'ken'])
+  expect(syllables('love')).toEqual(['love'])
+  expect(splitVideoTitle('ABBA - Waterloo (Official Music Video)')).toEqual({ artist: 'ABBA', title: 'Waterloo' })
+})
+
+test('hears the right tone across the vocal range, with overtones', () => {
+  for (const midi of [40, 48, 57, 60, 69, 76, 81]) {
+    const f = 440 * 2 ** ((midi - 69) / 12)
+    const b = Float32Array.from({ length: 2048 }, (_, i) => {
+      const x = (2 * Math.PI * f * i) / 48000
+      return 0.3 * Math.sin(x) + 0.25 * Math.sin(2 * x) + 0.15 * Math.sin(3 * x)
+    })
+    expect(Math.abs(detectPitch(b, 48000)!.midi - midi)).toBeLessThan(0.3)
+  }
+  let seed = 1
+  const noise = Float32Array.from({ length: 2048 }, () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5))
+  expect(detectPitch(noise, 48000)).toBeNull()
+})
+
+test('scores perfect singing at the maximum, another octave included, and silence at zero', () => {
+  const sing = (shift: number, voiced = true) => {
+    const s = new Singer(demoSongs[0].tracks[0], 'normal')
+    for (let t = 0; t < 45; t += 0.016) {
+      const n = s.notes[s.noteAt(t)]
+      s.update(t, t + 0.016, { voiced: voiced && !!n, midi: n?.pitch != null ? n.pitch + shift : null })
+    }
+    return s.score
+  }
+  expect(sing(0)).toBe(MAX_SCORE)
+  expect(sing(-12)).toBe(MAX_SCORE)
+  expect(sing(3)).toBe(0)
+  expect(sing(0, false)).toBe(0)
+})
+
+test('the clock fills gaps, stalls with the video and follows jumps', () => {
+  const c = new SmoothClock()
+  expect(c.read(10, true, 0)).toBe(10)
+  expect(c.read(10, true, 200)).toBeCloseTo(10.2)
+  expect(c.read(10.15, true, 201)).toBeCloseTo(10.2)
+  expect(c.read(10.15, true, 9000)).toBeCloseTo(10.65)
+  expect(c.read(3, true, 9001)).toBe(3)
+})
+
+test('party rules', () => {
+  expect(roundPoints([5000, 3000])).toEqual([1, 0])
+  expect(roundPoints([10, 10, 5])).toEqual([1.5, 1.5, 0])
+  expect(new Set(drawModes(['classic', 'blind', 'race'], 3)).size).toBe(3)
+  expect([0, 3, 4, 8].map(l => turnOf(l, 2))).toEqual([0, 0, 1, 0])
+})

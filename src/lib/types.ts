@@ -1,0 +1,36 @@
+export type NoteType = 'normal' | 'golden' | 'freestyle' | 'rap'
+
+/** Times are seconds in the media itself, before the song's own `offset`. */
+export interface Note {
+  t: number
+  d: number
+  /** MIDI number. Null when nobody has recorded the melody yet: only timing is scored. */
+  pitch: number | null
+  text: string
+  type: NoteType
+}
+export type Line = Note[]
+export type Track = Line[]
+
+export type Source =
+  | { kind: 'youtube'; videoId: string }
+  | { kind: 'file'; blob: Blob; isVideo: boolean }
+  | { kind: 'synth' }
+
+export interface Song {
+  id: string
+  title: string
+  artist: string
+  source: Source | null
+  /** Seconds added to note times: positive when the lyrics come too early. */
+  offset: number
+  /** One track, or two for a duet. */
+  tracks: Track[]
+  addedAt: number
+}
+
+export interface Player { name: string; color: string; mic: number }
+
+export type Mode = 'classic' | 'blind' | 'memory' | 'pass' | 'race' | 'coop'
+
+export const COLORS = ['#ff6a45', '#4cc9f0', '#ffc233', '#ff8fc7']
