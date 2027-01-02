@@ -5,6 +5,7 @@ import { hasClip, Scene } from '../Art'
 import { isDesktop } from '../Desktop'
 import { MAX_SCORE, MODES, praise, RACE_TARGET, shorten, Singer, trackEnd, type Heard } from '../lib/engine'
 import { Particles } from '../lib/fx'
+import { asKaraoke, withOffset } from '../lib/version'
 import { openMedia, type Media } from '../lib/media'
 import { MelodyBook, tapOwnSound, type Tap } from '../lib/melody'
 import { audioContext, openMics, type MicSet } from '../lib/mics'
@@ -15,13 +16,15 @@ import type { Mode, Song } from '../lib/types'
 export interface Act { names: string[]; label: string; color: string; mic: number }
 
 interface Props {
-  song: Song; acts: Act[]; mode: Mode; short: boolean; settings: Settings
+  song: Song; /** Without the singer, when the song has such a version. */ karaoke?: boolean; acts: Act[]; mode: Mode; short: boolean; settings: Settings
   onDone(scores: number[]): void; onQuit(): void; onEdit?(): void
 }
 
 const SILENT: Heard = { voiced: false, midi: null }
 
-export function Stage({ song, acts, mode, short, settings, onDone, onQuit, onEdit }: Props) {
+export function Stage({ song: original, karaoke: wanted = false, acts, mode, short, settings, onDone, onQuit, onEdit }: Props) {
+  const karaoke = wanted && !!original.karaoke
+  const song = useMemo(() => karaoke ? asKaraoke(original) : original, [original, karaoke])
   const host = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null)
   const scoreEls = useRef<(HTMLElement | null)[]>([]), praiseEls = useRef<(HTMLElement | null)[]>([])
   const cardEls = useRef<(HTMLElement | null)[]>([])
@@ -52,7 +55,7 @@ export function Stage({ song, acts, mode, short, settings, onDone, onQuit, onEdi
       try {
         // First time round, a YouTube song has no melody yet: work it out while it plays.
         // `false` means somebody wiped it, and does not want it back.
-        const learning = isDesktop && song.autoMelody !== false && song.source?.kind === 'youtube' && song.tracks.flat(2).every(n => n.pitch === null)
+        const learning = isDesktop && !karaoke && song.autoMelody !== false && song.source?.kind === 'youtube' && song.tracks.flat(2).every(n => n.pitch === null)
         // It hears everything this window plays, so the singers must not come out of the speakers then.
         const aloud = acts.some(a => (settings.mics[a.mic]?.voice ?? 0) > 0)
         if (!noMic) {
@@ -145,7 +148,7 @@ export function Stage({ song, acts, mode, short, settings, onDone, onQuit, onEdi
   }
   const nudge = (d: number) => {
     offset.current = Math.round((offset.current + d) * 100) / 100
-    void saveSong({ ...song, offset: offset.current })
+    void saveSong(withOffset(original, karaoke, offset.current))
     setNote(`Tekst ${offset.current >= 0 ? '+' : '−'}${Math.abs(offset.current).toFixed(2)} s`)
   }
   const toggle = () => { const m = media.current; if (!m) return; if (m.playing()) { m.pause(); setPaused(true) } else { m.play(); setPaused(false) } }
@@ -186,7 +189,7 @@ export function Stage({ song, acts, mode, short, settings, onDone, onQuit, onEdi
       </div>
       <canvas ref={canvas} className="notes" />
       <div className="stage-bar">
-        <span><b>{MODES[mode].name}</b> {note || (waiting && !error ? 'Video laden…' : tip || MODES[mode].rule)}</span>
+        <span><b>{MODES[mode].name}{karaoke && ' · karaoke'}</b> {note || (waiting && !error ? 'Video laden…' : tip || MODES[mode].rule)}</span>
         {waiting && <button onClick={() => media.current?.play()}>Start video</button>}
         <button onClick={toggle}>{paused ? 'Verder' : 'Pauze'}</button>
         <button onClick={skip}>Sla intro over</button>

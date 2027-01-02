@@ -47,6 +47,11 @@ Zonder melodie telt alleen het ritme. Er zijn drie wegen:
 - **Zing de melodie in** bij **Bewerk**: de beste zanger zingt het één keer voor. Juister.
 - Een **UltraStar-bestand**: daar zit ze meestal al in.
 
+### Origineel of karaoke
+
+Bij **Bewerk** → **Karaokeversie** koppel je een tweede video of bestand zonder zang. Voor het zingen kies je dan **Origineel** of **Karaoke**; tekst en melodie
+zijn dezelfde. De karaokeversie heeft een eigen verschuiving en toonhoogte. Bij een eigen stereobestand kan **Zet de zang zachter** ook zonder tweede bestand.
+
 Een UltraStar-`.txt` plakken of een hele UltraStar-map kiezen werkt ook; daar zit de melodie al in.
 
 Is er een clip, dan speelt die. Bij een mp3 krijg je een geanimeerde achtergrond. Per nummer kies je zelf bij **Bewerk** → **Achtergrond**.

@@ -9,12 +9,13 @@ const tags = (s: Song) => [
   !s.source && 'geen video',
   s.check && 'nakijken',
   s.tracks.length > 1 && 'duet',
+  s.karaoke && 'karaoke',
   s.tracks.flat(2).every(n => n.pitch === null) ? 'alleen ritme' : s.autoMelody && 'automatische melodie',
 ].filter(Boolean) as string[]
 
 interface Props {
   songs: Song[]; settings: Settings; onSettings(s: Settings): void
-  onSing(song: Song, acts: Act[], mode: Mode, short: boolean): void; onEdit(s: Song): void; onAdd(): void; onMics(): void
+  onSing(song: Song, acts: Act[], mode: Mode, short: boolean, karaoke: boolean): void; onEdit(s: Song): void; onAdd(): void; onMics(): void
 }
 
 export function Library({ songs, settings, onSettings, onSing, onEdit, onAdd, onMics }: Props) {
@@ -57,18 +58,18 @@ export function Library({ songs, settings, onSettings, onSing, onEdit, onAdd, on
       </div>
       {!shown.length && <p className="empty">Niets gevonden. Voeg het nummer zelf toe met een YouTube-link.</p>}
       {pick && <Setup song={pick} settings={settings} onSettings={onSettings} onClose={() => setPick(null)} onEdit={() => onEdit(pick)}
-        onGo={(a, m, s) => onSing(pick, a, m, s)} />}
+        onGo={(a, m, s, k) => onSing(pick, a, m, s, k)} />}
     </main>
   )
 }
 
 function Setup({ song, settings, onSettings, onClose, onEdit, onGo }: {
   song: Song; settings: Settings; onSettings(s: Settings): void; onClose(): void; onEdit(): void
-  onGo(a: Act[], m: Mode, short: boolean): void
+  onGo(a: Act[], m: Mode, short: boolean, karaoke: boolean): void
 }) {
   const max = Math.max(1, Math.min(MAX_MICS, settings.mics.length))
   const [count, setCount] = useState(Math.min(max, Math.max(1, song.tracks.length)))
-  const [mode, setMode] = useState<Mode>('classic'), [short, setShort] = useState(false)
+  const [mode, setMode] = useState<Mode>('classic'), [short, setShort] = useState(false), [karaoke, setKaraoke] = useState(false)
   const [held, setHeld] = useState(() => settings.mics.map((_, i) => i))
   // Taking someone's mic hands them yours, so nobody ends up sharing one.
   const hold = (player: number, mic: number) => setHeld(h => h.map((m, i) => i === player ? mic : m === mic ? h[player] : m))
@@ -78,7 +79,7 @@ function Setup({ song, settings, onSettings, onClose, onEdit, onGo }: {
   const go = () => onGo(Array.from({ length: count }, (_, i) => {
     const name = settings.names[i].trim() || `Speler ${i + 1}`
     return { names: [name], label: name, color: COLORS[i], mic: held[i] }
-  }), active, short)
+  }), active, short, karaoke)
   return (
     <div className="veil" onClick={e => e.target === e.currentTarget && onClose()}>
       <div className="card wide" role="dialog" aria-label={song.title}>
@@ -95,6 +96,9 @@ function Setup({ song, settings, onSettings, onClose, onEdit, onGo }: {
         <h3>Hoe?</h3>
         <div className="row">{modes.map(m => <button key={m} aria-pressed={active === m} onClick={() => setMode(m)}><ModeIcon mode={m} />{MODES[m].name}</button>)}</div>
         <p className="hint">{MODES[active].rule}</p>
+        <h3>Met of zonder zang?</h3>
+        {song.karaoke ? <div className="row"><button aria-pressed={!karaoke} onClick={() => setKaraoke(false)}>Origineel</button><button aria-pressed={karaoke} onClick={() => setKaraoke(true)}>Karaoke</button></div>
+          : <p className="hint">Origineel, met zang. <button className="link" onClick={onEdit}>Karaokeversie toevoegen</button></p>}
         <label className="check"><input type="checkbox" checked={short} onChange={e => setShort(e.target.checked)} /> Korte versie (ruim een minuut)</label>
         {scores.length > 0 && <><h3>Beste scores</h3><ol className="scores">{scores.map((s, i) => <li key={i}><span>{s.name}</span><b>{s.score}</b></li>)}</ol></>}
         <div className="row end"><button onClick={onEdit}>Bewerk</button><button onClick={onClose}>Sluit</button><button className="main" onClick={go}>Zingen!</button></div>

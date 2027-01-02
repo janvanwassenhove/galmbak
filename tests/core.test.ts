@@ -8,6 +8,7 @@ import { SmoothClock } from '../src/lib/media'
 import { suggestMics } from '../src/lib/mics'
 import { drawModes, micsPerTeam, roundPoints, teamScores } from '../src/lib/party'
 import { detectPitch } from '../src/lib/pitch'
+import { asKaraoke, withOffset } from '../src/lib/version'
 import { parseUltrastar, playlistId, toUltrastar, youtubeId } from '../src/lib/ultrastar'
 
 const TXT = `#TITLE:Test
@@ -151,4 +152,16 @@ test('reads a typed list of titles', () => {
   expect(parseTitleLine('99 Luftballons')).toEqual({ artist: '', title: '99 Luftballons' })
   expect(parseTitleLine('  ')).toBeNull()
   expect([isoSeconds('PT3M32S'), isoSeconds('PT1H2S'), isoSeconds('PT45S')]).toEqual([212, 3602, 45])
+})
+
+test('a karaoke version has its own music, shift and key, and leaves the original alone', () => {
+  const song = { ...demoSongs[0], offset: 1, karaoke: { source: { kind: 'youtube' as const, videoId: 'abcdefghijk' }, offset: 3, transpose: -2 } }
+  const k = asKaraoke(song)
+  expect([k.source, k.offset, k.tracks[0][0][0].pitch]).toEqual([song.karaoke.source, 3, song.tracks[0][0][0].pitch! - 2])
+  expect(asKaraoke(demoSongs[0])).toBe(demoSongs[0])
+  expect(withOffset(song, true, 4)).toMatchObject({ offset: 1, karaoke: { offset: 4, transpose: -2 } })
+  expect(withOffset(song, false, 4)).toMatchObject({ offset: 4, karaoke: { offset: 3 } })
+  const own = { ...song, karaoke: { source: { kind: 'file' as const, isVideo: false }, offset: 0 } }
+  expect(asKaraoke(own).id).toBe('demo-jacob-k')
+  expect(asKaraoke({ ...own, karaoke: { source: { kind: 'file' as const, isVideo: false, soft: true }, offset: 0 } }).id).toBe('demo-jacob')
 })

@@ -12,7 +12,7 @@ import { Party } from './screens/Party'
 import { Results } from './screens/Results'
 import { Stage, type Act } from './screens/Stage'
 
-interface Gig { song: Song; acts: Act[]; mode: Mode; short: boolean }
+interface Gig { song: Song; acts: Act[]; mode: Mode; short: boolean; karaoke?: boolean }
 type View = { at: 'songs' } | { at: 'party' } | { at: 'mics' } | { at: 'add' } | { at: 'edit'; song: Song; tap: boolean }
   | { at: 'sing'; gig: Gig } | { at: 'result'; gig: Gig; scores: number[] }
 
@@ -53,13 +53,13 @@ function Screens() {
       <UpdateBanner />
       {failed && <p className="hint warn">{failed}</p>}
       {view.at === 'songs' && <Library songs={songs} settings={settings} onSettings={change} onAdd={() => setView({ at: 'add' })} onMics={() => setView({ at: 'mics' })}
-        onEdit={song => setView({ at: 'edit', song, tap: false })} onSing={(song, acts, mode, short) => setView({ at: 'sing', gig: { song, acts, mode, short } })} />}
+        onEdit={song => setView({ at: 'edit', song, tap: false })} onSing={(song, acts, mode, short, karaoke) => setView({ at: 'sing', gig: { song, acts, mode, short, karaoke } })} />}
       {view.at === 'party' && <Party songs={songs} settings={settings} onExit={home} />}
       {view.at === 'mics' && <Mics settings={settings} onSettings={change} />}
       {view.at === 'add' && <AddSong onBack={home} onImported={() => void refresh()} onSaved={(song, tap) => setView({ at: 'edit', song, tap })} />}
       {view.at === 'edit' && <EditSong song={view.song} settings={settings} tapFirst={view.tap} onBack={home}
-        onChange={song => setView(v => v.at === 'edit' ? { ...v, song, tap: v.tap && song.tracks === v.song.tracks } : v)}
-        onTry={song => setView({ at: 'sing', gig: { song, mode: 'classic', short: false, acts: [{ names: [settings.names[0]], label: settings.names[0], color: '#ff5d3b', mic: 0 }] } })} />}
+        onChange={song => { setSongs(all => all.map(s => s.id === song.id ? song : s)); setView(v => v.at === 'edit' ? { ...v, song, tap: v.tap && song.tracks === v.song.tracks } : v) }}
+        onTry={(song, karaoke) => setView({ at: 'sing', gig: { song, karaoke, mode: 'classic', short: false, acts: [{ names: [settings.names[0]], label: settings.names[0], color: '#ff5d3b', mic: 0 }] } })} />}
       {view.at === 'result' && <Results ranks full={view.gig.mode === 'race' ? RACE_TARGET : MAX_SCORE} title={view.gig.song.title} rows={view.gig.acts.map((a, i) => ({ label: a.label, color: a.color, score: view.scores[i] }))}>
         <button onClick={() => setView({ at: 'sing', gig: view.gig })}>Nog eens</button><button className="main" onClick={home}>Volgend nummer</button></Results>}
     </>

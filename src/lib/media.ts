@@ -109,13 +109,31 @@ export async function playlistVideos(host: HTMLElement, list: string): Promise<s
   } finally { player?.destroy?.() }
 }
 
-function file(host: HTMLElement, id: string, blob: Blob | undefined, isVideo: boolean, onError: (m: string) => void): Media {
+/** Singers are mixed in the middle: keep the bass, the sides, and a trace of the rest. */
+function softenSinger(el: HTMLMediaElement): () => void {
+  const ac = audioContext()
+  void ac.resume()
+  const gain = (v: number) => { const g = ac.createGain(); g.gain.value = v; return g }
+  const src = ac.createMediaElementSource(el), stereo = gain(1), split = ac.createChannelSplitter(2)
+  stereo.channelCount = 2; stereo.channelCountMode = 'explicit'
+  src.connect(stereo).connect(split)
+  const left = gain(0.5), right = gain(0.5), minus = gain(-0.5), mid = gain(1), side = gain(1.5), out = ac.createGain()
+  split.connect(left, 0); split.connect(right, 1); split.connect(minus, 1)
+  left.connect(mid); right.connect(mid); left.connect(side); minus.connect(side)
+  // Two gentle filters in a row, so the bass stays and the voice above it goes.
+  const pass = (type: BiquadFilterType, from: AudioNode) => [0, 1].reduce<AudioNode>(n => { const f = ac.createBiquadFilter(); f.type = type; f.frequency.value = 170; return n.connect(f) }, from)
+  pass('lowpass', mid).connect(out); pass('highpass', side).connect(out); mid.connect(gain(0.1)).connect(out)
+  out.connect(ac.destination)
+  return () => { src.disconnect(); out.disconnect() }
+}
+
+function file(host: HTMLElement, id: string, blob: Blob | undefined, isVideo: boolean, soft: boolean, onError: (m: string) => void): Media {
   const el = document.createElement(isVideo ? 'video' : 'audio')
   const url = blob ? URL.createObjectURL(blob) : mediaUrl(id)
   el.src = url
   el.onerror = () => onError('Dit bestand kan de browser niet afspelen. MP3, M4A, MP4 en WebM werken.')
   host.replaceChildren(el)
-  const clock = new SmoothClock()
+  const clock = new SmoothClock(), undo = soft ? softenSinger(el) : () => {}
   return {
     play: () => void el.play().catch(() => {}),
     pause: () => el.pause(),
@@ -126,7 +144,7 @@ function file(host: HTMLElement, id: string, blob: Blob | undefined, isVideo: bo
     duration: () => Number.isFinite(el.duration) ? el.duration : 0,
     mute: () => { el.muted = true },
     title: () => '',
-    destroy: () => { el.pause(); el.removeAttribute('src'); if (blob) URL.revokeObjectURL(url); el.remove() },
+    destroy: () => { undo(); el.pause(); el.removeAttribute('src'); if (blob) URL.revokeObjectURL(url); el.remove() },
   }
 }
 
@@ -177,6 +195,6 @@ function synth(song: Song): Media {
 export async function openMedia(song: Song, host: HTMLElement, onError: (m: string) => void): Promise<Media> {
   if (!song.source) throw new Error('Aan dit nummer hangt nog geen video. Koppel er eerst een.')
   if (song.source.kind === 'youtube') return youtube(host, song.source.videoId, onError)
-  if (song.source.kind === 'file') return file(host, song.id, song.source.blob, song.source.isVideo, onError)
+  if (song.source.kind === 'file') return file(host, song.id, song.source.blob, song.source.isVideo, !!song.source.soft, onError)
   return synth(song)
 }

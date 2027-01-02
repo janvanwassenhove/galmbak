@@ -14,7 +14,7 @@ export type Track = Line[]
 
 export type Source =
   | { kind: 'youtube'; videoId: string }
-  | { kind: 'file'; /** Only until it is saved. */ blob?: Blob; isVideo: boolean }
+  | { kind: 'file'; /** Only until it is saved. */ blob?: Blob; isVideo: boolean; /** Turn the singer down while playing. */ soft?: boolean }
   | { kind: 'synth' }
 
 export interface Song {
@@ -34,6 +34,8 @@ export interface Song {
   check?: string
   /** The tones were worked out from the music, not written or sung in. */
   autoMelody?: boolean
+  /** The same song without the singer. `transpose`: semitones it is higher than the original. */
+  karaoke?: { source: Source; offset: number; transpose?: number; animated?: boolean }
   addedAt: number
 }
 

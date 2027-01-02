@@ -34,7 +34,7 @@ export function Party({ songs, settings, onExit }: { songs: Song[]; settings: Se
   const [step, setStep] = useState<Step>('teams')
   const [teams, setTeams] = useState<Team[]>(() => [0, 1].map(i => ({ name: TEAM_NAMES[i], color: COLORS[i], members: [], points: 0 })))
   const [texts, setTexts] = useState(['', '', '', ''])
-  const [rounds, setRounds] = useState(5), [short, setShort] = useState(true)
+  const [rounds, setRounds] = useState(5), [short, setShort] = useState(true), [karaoke, setKaraoke] = useState(false)
   const [modes, setModes] = useState<Mode[]>(['classic', 'blind', 'memory', 'pass', 'race'])
   const [plan, setPlan] = useState<Mode[]>([]), [round, setRound] = useState(0)
   const [choices, setChoices] = useState<Song[]>([]), [used, setUsed] = useState<string[]>([]), [jokers, setJokers] = useState<number[]>([])
@@ -80,7 +80,7 @@ export function Party({ songs, settings, onExit }: { songs: Song[]; settings: Se
   const next = () => { if (round + 1 >= plan.length) return setStep('end'); setRound(round + 1); offer(used); setStep('draw') }
 
   if (!playable.length) return <main className="narrow"><h1>Feest</h1><p>Voeg eerst een nummer met video toe.</p></main>
-  if (step === 'sing' && song) return <Stage key={`${round}-${scores.length}`} song={song} mode={mode} short={short} settings={settings}
+  if (step === 'sing' && song) return <Stage key={`${round}-${scores.length}`} song={song} karaoke={karaoke} mode={mode} short={short} settings={settings}
     acts={up} onDone={finished} onQuit={() => setStep('ready')} />
 
   if (step === 'teams') return (
@@ -102,6 +102,7 @@ export function Party({ songs, settings, onExit }: { songs: Song[]; settings: Se
         <button key={m} aria-pressed={modes.includes(m)} onClick={() => setModes(modes.includes(m) ? modes.filter(x => x !== m) : [...modes, m])}>
           <b><ModeIcon mode={m} />{MODES[m].name}</b><span>{MODES[m].rule}</span></button>))}</div>
       <label className="check"><input type="checkbox" checked={short} onChange={e => setShort(e.target.checked)} /> Korte versies (ruim een minuut per beurt)</label>
+      {playable.some(s => s.karaoke) && <label className="check"><input type="checkbox" checked={karaoke} onChange={e => setKaraoke(e.target.checked)} /> Zonder zang, als het nummer een karaokeversie heeft</label>}
       <div className="row end"><button className="main" disabled={!modes.some(m => allowed.includes(m))} onClick={start}>Start het feest</button></div>
     </main>)
 

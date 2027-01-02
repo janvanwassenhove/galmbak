@@ -41,9 +41,9 @@ export function pickLyrics(hits: LyricHit[], want: Wanted): Match | null {
 const pause = (ms: number) => new Promise(r => setTimeout(r, ms))
 
 /** Plays a source silently for a moment: may it play here, how long is it, what is it called? */
-export async function probe(source: Source, host: HTMLElement, alive: () => boolean): Promise<{ length: number; title: string; plays: boolean }> {
+export async function probe(source: Source, host: HTMLElement, alive: () => boolean, id = 'preview'): Promise<{ length: number; title: string; plays: boolean }> {
   let error = '', media: Media | null = null
-  const song: Song = { id: 'preview', title: '', artist: '', source, offset: 0, tracks: [], addedAt: 0 }
+  const song: Song = { id, title: '', artist: '', source, offset: 0, tracks: [], addedAt: 0 }
   try {
     media = await openMedia(song, host, m => { error = m })
     media.mute(); media.play()

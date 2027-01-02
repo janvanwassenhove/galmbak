@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Cover, hasClip, Scene, sceneOf } from '../Art'
+import { Karaoke } from './Karaoke'
 import { SCENES } from '../lib/backdrop'
 import { drawStage } from '../lib/draw'
 import { learnFromFile, MelodyBook, tapOwnSound } from '../lib/melody'
@@ -12,7 +13,7 @@ import { toUltrastar, youtubeId } from '../lib/ultrastar'
 type Job = 'tap' | 'melody' | 'listen'
 
 export function EditSong({ song, settings, tapFirst, onChange, onBack, onTry }: {
-  song: Song; settings: Settings; tapFirst: boolean; onChange(s: Song): void; onBack(): void; onTry(s: Song): void
+  song: Song; settings: Settings; tapFirst: boolean; onChange(s: Song): void; onBack(): void; onTry(s: Song, karaoke?: boolean): void
 }) {
   const [job, setJob] = useState<Job | null>(null), [link, setLink] = useState(''), [sure, setSure] = useState(false), [learning, setLearning] = useState('')
   const here = useRef(true)
@@ -65,6 +66,7 @@ export function EditSong({ song, settings, tapFirst, onChange, onBack, onTry }: 
         {!hasClip(song) && <div className="scene-preview"><Scene song={song} /></div>}
         {song.animated && song.source.kind === 'youtube' && <p className="hint">De YouTube-video blijft klein in beeld: daar komt het geluid vandaan.</p>}
       </section>}
+      {song.source && <Karaoke song={song} onChange={change} onTry={() => onTry(song, true)} />}
       {song.source && <>
         <section className={`box ${tapFirst ? 'next' : ''}`}>
           <h3>Timing</h3>

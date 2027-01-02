@@ -104,3 +104,5 @@ details { background: var(--panel); border: 2px solid var(--line); border-radius
 @media (max-width: 860px) { .auto-run { grid-template-columns: 1fr } .auto-list li { grid-template-columns: 1fr } }
 a { color: #8fdcff } .auto-list .row { margin: 0 }
 .voice { display: grid; grid-template-columns: minmax(8rem, 1fr) 2fr 3.5rem; gap: 0 1rem; align-items: center; margin: .6rem 0 } .voice b { color: var(--c, #fff) } .voice small { grid-column: 1/-1; color: #ffb4a0 }
+.link, .link:hover:not(:disabled) { background: none; border: 0; padding: 0; color: #8fdcff; text-decoration: underline; transform: none }
+.inline select { width: auto }

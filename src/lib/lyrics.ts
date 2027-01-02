@@ -56,6 +56,8 @@ export function plainTrack(text: string): Track {
   })
 }
 
+export const clock = (s: number) => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`
+
 export interface LyricHit {
   id: number; trackName: string; artistName: string; albumName?: string
   duration?: number; syncedLyrics?: string | null; plainLyrics?: string | null

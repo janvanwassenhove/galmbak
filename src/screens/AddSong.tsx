@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { probe, type Job } from '../lib/auto'
-import { fitOf, looksLikeLrc, parseLrc, plainTrack, rankLyrics, searchLyrics, splitVideoTitle, type LyricHit } from '../lib/lyrics'
+import { clock, fitOf, looksLikeLrc, parseLrc, plainTrack, rankLyrics, searchLyrics, splitVideoTitle, type LyricHit } from '../lib/lyrics'
 import { saveSong } from '../lib/store'
 import type { Song, Source } from '../lib/types'
 import { AutoAdd, isVideo } from './AutoAdd'
 import { decodeText, looksLikeUltrastar, newId, parseUltrastar, youtubeId } from '../lib/ultrastar'
 
-const clock = (s: number) => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`
 const base = (s: string) => s.split(/[\\/]/).pop()!.toLowerCase()
 
 /** A whole UltraStar folder in one go; media is matched by the names inside each .txt. */

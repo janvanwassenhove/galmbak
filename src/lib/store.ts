@@ -1,6 +1,7 @@
 import { demoSongs } from './demo'
 import type { Difficulty } from './engine'
 import type { Song } from './types'
+import { karaokeFileId } from './version'
 
 async function api(path: string, init?: RequestInit): Promise<Response> {
   const r = await fetch(`/api/${path}`, init)
@@ -11,15 +12,28 @@ const put = (path: string, body: unknown) => api(path, { method: 'PUT', body: JS
 
 export const mediaUrl = (id: string) => `/api/songs/${id}/media`
 
-export async function saveSong(song: Song): Promise<void> {
+/** Writes go one after the other, and the list waits for them: it never shows an older song. */
+let writing: Promise<unknown> = Promise.resolve()
+export function saveSong(song: Song): Promise<void> {
+  const done = writing.catch(() => {}).then(() => write(song))
+  writing = done
+  return done
+}
+
+async function write(song: Song): Promise<void> {
   let s = song
   if (s.source?.kind === 'file' && s.source.blob) {
     await api(`songs/${s.id}/media`, { method: 'PUT', body: s.source.blob })
     s = { ...s, source: { kind: 'file', isVideo: s.source.isVideo } }
   }
+  const k = s.karaoke
+  if (k?.source.kind === 'file' && k.source.blob) {
+    await api(`songs/${karaokeFileId(s.id)}/media`, { method: 'PUT', body: k.source.blob })
+    s = { ...s, karaoke: { ...k, source: { kind: 'file', isVideo: k.source.isVideo } } }
+  }
   await put(`songs/${s.id}`, s)
 }
-export const deleteSong = (id: string) => api(`songs/${id}`, { method: 'DELETE' })
+export const deleteSong = async (id: string) => { for (const i of [karaokeFileId(id), id]) await api(`songs/${i}`, { method: 'DELETE' }) }
 
 /** The first versions kept songs inside the browser. Moves them to disk, once. */
 async function adoptOldSongs() {
@@ -40,6 +54,7 @@ const prepare = () => ready ??= (async () => {
 
 export async function loadSongs(): Promise<Song[]> {
   await prepare()
+  await writing.catch(() => {})
   const own = (await (await api('songs')).json()) as Song[]
   scores = await (await api('scores')).json()
   const ids = new Set(own.map(s => s.id))
