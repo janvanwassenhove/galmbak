@@ -3,6 +3,8 @@ import { MAX_SCORE, Singer, turnOf } from '../src/lib/engine'
 import { isoSeconds } from '../src/lib/youtubeSearch'
 import { forgetLearnt, offsetFrom, retimeLines } from '../src/lib/sync'
 import { alike, bestFirst, parseTitleLine, pickLyrics } from '../src/lib/auto'
+import { findShift, roomFor, type Grid } from '../src/lib/align'
+import { albumLength } from '../src/lib/learn'
 import { demoSongs } from '../src/lib/demo'
 import { fitOf, parseLrc, rankLyrics, splitVideoTitle, syllables } from '../src/lib/lyrics'
 import { SmoothClock } from '../src/lib/media'
@@ -191,4 +193,31 @@ test('picks the video that fits the lyrics best', () => {
   const all = [r('clip3', 203, false), r('unsure', 200, true, false), r('album', 201, true), r('clip0', 200, false)]
   expect(bestFirst(all, false).map(x => x.v.videoId)).toEqual(['clip0', 'album', 'clip3', 'unsure'])
   expect(bestFirst(all, true)[0].v.videoId).toBe('album')
+})
+
+test('knows the album behind lyrics that were uploaded for a clip', () => {
+  const hit = (duration: number, albumName = 'Album') => ({ id: 1, trackName: 'x', artistName: 'y', albumName, duration, syncedLyrics: '[00:07.69] eerste' })
+  expect(albumLength([hit(199), hit(198.64, 'Videos'), hit(180.06), hit(180), hit(170), hit(199), hit(180), hit(180)], 7.69)).toBe(180)
+  expect(albumLength([hit(180)], 20)).toBeUndefined()
+  expect(roomFor(166, 162)).toEqual([-1.5, 5.5])
+  expect(roomFor(166)).toEqual([-15, 15])
+})
+
+/** What a perfect ear would report for lines at these times. */
+function ears(lines: [number, number][], secs: number): Grid {
+  const n = secs * 20, voice = new Float32Array(n).fill(-2), start = new Float32Array(n).fill(-3)
+  for (const [a, b] of lines) { for (let i = Math.round(a * 20); i < b * 20; i++) voice[i] = 2; for (let i = Math.round(a * 20) - 2; i < a * 20 + 3; i++) start[i] = 2 }
+  return { from: 0, voice, start, heard: new Uint8Array(n).fill(1) }
+}
+const uneven = Array.from({ length: 16 }, (_, i) => 12 + i * 6 + (i * 37 % 11) / 5)
+
+test('lays the text on the singing, also when the clip has an extra scene', () => {
+  const track = parseLrc(uneven.map(t => `[${String(Math.floor(t / 60)).padStart(2, '0')}:${(t % 60).toFixed(2).padStart(5, '0')}]zo gaat deze regel nu`).join('\n'))
+  const same = findShift(track, ears(uneven.map(t => [t + 3, t + 5.4]), 140), roomFor(184, 180))!
+  expect([same.parts, same.sure]).toEqual([1, true])
+  expect(Math.abs(same.shifts[0] - 3)).toBeLessThan(0.15)
+  const scene = findShift(track, ears(uneven.map((t, i) => [t + (i < 8 ? 2 : 11), t + (i < 8 ? 4.4 : 13.4)]), 150), roomFor(199, 180))!
+  expect(scene.parts).toBe(2)
+  expect(Math.abs(scene.shifts[3] - 2)).toBeLessThan(0.15)
+  expect(Math.abs(scene.shifts[12] - 11)).toBeLessThan(0.15)
 })

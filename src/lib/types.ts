@@ -34,8 +34,10 @@ export interface Song {
   check?: string
   /** The tones were worked out from the music, not written or sung in. */
   autoMelody?: boolean
-  /** The text was put in place, by hand or by the app. */
-  synced?: boolean
+  /** Who put the text in place. `true` is from version 0.11, which was too sure of itself: that is done again. */
+  synced?: 'hand' | 'app' | true
+  /** Seconds, of the recording the text was timed on. */
+  textLength?: number
   /** The same song without the singer. `transpose`: semitones it is higher than the original. */
   karaoke?: { source: Source; offset: number; transpose?: number; animated?: boolean }
   addedAt: number

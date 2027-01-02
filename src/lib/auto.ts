@@ -1,13 +1,13 @@
 import { parseLrc, searchLyrics, splitVideoTitle, type LyricHit } from './lyrics'
 import { Timeline } from './align'
-import { finish, hearFile } from './learn'
+import { albumLength, finish, hearFile } from './learn'
 import { openMedia, type Media } from './media'
 import { newId } from './ultrastar'
 import { albumFirst, findVideos, youtubeKey, type Found } from './youtubeSearch'
 import type { Song, Source } from './types'
 
 export interface Wanted { artist: string; title: string; length: number }
-export interface Match { hit: LyricHit; sure: boolean; why: string }
+export interface Match { hit: LyricHit; sure: boolean; why: string; /** Length of the album recording the text belongs to. */ textLength?: number }
 
 const words = (s: string) => new Set(s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
   .replace(/\b(feat|ft|featuring)\b.*$/, '').replace(/['’]/g, '').split(/[^\p{L}\p{N}]+/u).filter(Boolean))
@@ -33,8 +33,9 @@ export function pickLyrics(hits: LyricHit[], want: Wanted): Match | null {
   const best = rated[0]
   if (!best) return null
   const named = best.title >= 0.6 && best.artist >= 0.5
+  const first = parseLrc(best.hit.syncedLyrics!)[0]?.[0].t, textLength = first === undefined ? undefined : albumLength(rated.map(r => r.hit), first) ?? best.hit.duration
   return {
-    hit: best.hit, sure: named && best.off <= 3,
+    hit: best.hit, sure: named && best.off <= 3, textLength,
     why: !named ? 'Is dit het juiste nummer?' : best.off > 3 ? 'De tekst hoort bij een versie met een andere lengte. Loopt hij gelijk?' : '',
   }
 }
@@ -117,7 +118,7 @@ const heardIt = (m: Match, plays: boolean): Match => plays ? m : { ...m, sure: f
 function toSong(m: Match, source: Source, artist: string, title: string): Outcome {
   const track = parseLrc(m.hit.syncedLyrics!)
   if (!track.length) return { state: 'failed', why: 'De gevonden tekst is leeg.', artist, title }
-  const song: Song = { id: newId(), title: m.hit.trackName, artist: m.hit.artistName, source, offset: 0, tracks: [track], addedAt: Date.now(), ...(m.sure ? {} : { check: m.why }) }
+  const song: Song = { id: newId(), title: m.hit.trackName, artist: m.hit.artistName, source, offset: 0, tracks: [track], addedAt: Date.now(), textLength: m.textLength, ...(m.sure ? {} : { check: m.why }) }
   return { state: m.sure ? 'sure' : 'check', song, why: m.why }
 }
 
@@ -153,8 +154,8 @@ export async function addOne(job: Job, host: HTMLElement, alive: () => boolean, 
         // Without this the song still works, on rhythm and with the text as it came.
         const heard = new Timeline()
         await hearFile(out.song, heard, () => {}, alive).catch(() => {})
-        const learnt = finish(out.song, heard, { tones: true })
-        if (learnt.sure) return { state: 'sure', song: learnt.song, why: '' }
+        const learnt = finish(out.song, heard, { tones: true, length })
+        if (learnt.state !== 'unknown') return { state: learnt.state === 'sure' ? 'sure' : 'check', song: learnt.song, why: learnt.song.check ?? '' }
       }
       return out
     }

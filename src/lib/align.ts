@@ -1,70 +1,102 @@
+import { hearSinging } from './singing'
 import type { Track } from './types'
 
 const STEP = 0.05
 
 /** What was heard, by the music's own clock. */
 export class Timeline {
-  readonly frames: { at: number; voice: number; tones: Float32Array | null }[] = []
-  add(at: number, voice: number, tones: Float32Array | null) { this.frames.push({ at, voice, tones }) }
+  readonly frames: { at: number; tones: Float32Array | null }[] = []
+  private readonly sound = new Map<number, Float32Array>()
+  add(at: number, sound: Float32Array, tones: Float32Array | null) {
+    this.frames.push({ at, tones })
+    const i = Math.round(at / STEP)
+    if (i >= 0 && !this.sound.has(i)) this.sound.set(i, sound.slice())
+  }
+  /** Evenly spaced; gaps of a moment are filled, parts that were never played stay unheard. */
+  grid(): Grid | null {
+    const keys = [...this.sound.keys()].sort((a, b) => a - b)
+    if (keys.length * STEP < 15) return null
+    const from = keys[0], rows: number[] = [], index: number[] = []
+    for (let k = 0; k < keys.length; k++) {
+      const next = keys[k + 1] ?? keys[k] + 1, hold = next - keys[k] <= 6 ? next - keys[k] : 1
+      for (let j = 0; j < hold; j++) { index.push(keys[k] + j - from); rows.push(...this.sound.get(keys[k])!) }
+    }
+    const { voice, start } = hearSinging(Float32Array.from(rows)), size = index[index.length - 1] + 1
+    const g: Grid = { from: from * STEP, voice: new Float32Array(size), start: new Float32Array(size), heard: new Uint8Array(size) }
+    index.forEach((i, r) => { g.voice[i] = voice[r]; g.start[i] = start[r]; g.heard[i] = 1 })
+    return g
+  }
+}
+export interface Grid { from: number; voice: Float32Array; start: Float32Array; heard: Uint8Array }
+
+export interface Fit {
+  /** Seconds to add, for each line. All the same unless the video has an extra piece. */
+  shifts: number[]; parts: number; sure: boolean; gain: number
 }
 
-export interface Fit { offset: number; sure: boolean; gain: number }
-
 /**
- * Finds the shift that lays the lines over the singing. A line should begin where the voice
- * comes up, be sung through, and have less voice just before it; before the first line there
- * should be none. One line proves little, all of them together usually leave one answer.
+ * How far the text can be off. It was timed on the album recording: a clip that is four
+ * seconds longer can start four seconds later at most.
  */
-export function findOffset(track: Track, heard: Timeline, limit = 15): Fit | null {
-  if (!heard.frames.length || track.length < 5) return null
-  const from = Math.min(...heard.frames.map(f => f.at)), size = Math.ceil((Math.max(...heard.frames.map(f => f.at)) - from) / STEP) + 1
-  const sum = new Float64Array(size), n = new Uint16Array(size)
-  for (const f of heard.frames) { const i = Math.round((f.at - from) / STEP); if (i >= 0 && i < size) { sum[i] += f.voice; n[i]++ } }
-  const level = Array.from(sum, (v, i) => n[i] ? v / n[i] : NaN), known = level.filter(v => !Number.isNaN(v)).sort((a, b) => a - b)
-  if (known.length * STEP < 20) return null
-  const mid = known[known.length >> 1], spread = (known[Math.floor(known.length * 0.85)] - known[Math.floor(known.length * 0.15)]) / 2 || 1
-  // Running totals make the mean over any stretch a single subtraction.
-  const total = new Float64Array(size + 1), count = new Float64Array(size + 1)
-  level.forEach((v, i) => {
-    const ok = !Number.isNaN(v)
-    total[i + 1] = total[i] + (ok ? Math.max(-1.5, Math.min(1.5, (v - mid) / spread)) : 0); count[i + 1] = count[i] + Number(ok)
-  })
-  const mean = (a: number, b: number): number | null => {
-    const i = Math.max(0, Math.min(size, Math.round((a - from) / STEP))), j = Math.max(0, Math.min(size, Math.round((b - from) / STEP)))
-    return j - i > 2 && count[j] - count[i] > (b - a) / STEP / 2 ? (total[j] - total[i]) / (count[j] - count[i]) : null
+export const roomFor = (length: number, textLength?: number): [number, number] => {
+  if (!length || !textLength || Math.abs(length - textLength) > 90) return [-15, 15]
+  const d = length - textLength
+  return [Math.min(0, d) - 1.5, Math.max(0, d) + 1.5]
+}
+
+/** Lays the lines over the singing, within the room there is. */
+export function findShift(track: Track, g: Grid, [lo, hi]: [number, number]): Fit | null {
+  const n = g.voice.length
+  const level = (x: Float32Array, top: number) => {
+    let c = 0, m = 0, v = 0
+    for (let i = 0; i < n; i++) if (g.heard[i]) { c++; m += x[i] }
+    m /= c
+    for (let i = 0; i < n; i++) if (g.heard[i]) v += (x[i] - m) ** 2
+    const sd = Math.sqrt(v / c) || 1, total = new Float64Array(n + 1)
+    for (let i = 0; i < n; i++) total[i + 1] = total[i] + (g.heard[i] ? Math.max(-2.5, Math.min(top, (x[i] - m) / sd)) : 0)
+    return total
   }
-  const lines = track.map(l => ({ a: l[0].t, b: l[l.length - 1].t + l[l.length - 1].d }))
-  const score = (s: number, only?: (i: number) => boolean): number | null => {
-    let v = 0, used = 0
-    lines.forEach((l, i) => {
-      if (only && !only(i)) return
-      const before = i ? Math.min(0.5, Math.max(0.2, l.a - lines[i - 1].b)) : 1.5
-      const quiet = mean(l.a + s - before, l.a + s - 0.03), start = mean(l.a + s, l.a + s + 0.45), body = mean(l.a + s, Math.min(l.b, l.a + 2.5) + s)
-      if (quiet === null || start === null || body === null) return
-      used++
-      v += (start - quiet) + 0.8 * body
-      // Long pauses say more than short ones.
-      if (i && l.a - lines[i - 1].b > 2) { const pause = mean(lines[i - 1].b + s + 0.8, l.a + s - 0.1); if (pause !== null) v -= 1.2 * pause }
-    })
-    if (only) return used < 4 ? null : v / used
-    if (used < 5 || used < lines.filter(l => l.a + s > from && l.a + s < from + size * STEP).length * 0.6) return null
-    const intro = mean(Math.max(from, lines[0].a + s - 12), lines[0].a + s - 0.1)
-    return v / used - (intro === null ? 0 : 0.35 * intro)
+  const voice = level(g.voice, 2.5), start = level(g.start, 4), count = new Uint32Array(n + 1)
+  for (let i = 0; i < n; i++) count[i + 1] = count[i] + g.heard[i]
+  const ix = (t: number) => Math.max(0, Math.min(n, Math.round((t - g.from) / STEP)))
+  const mean = (total: Float64Array, a: number, b: number) => { const i = ix(a), j = ix(b), c = count[Math.max(i, j)] - count[i]; return c ? (total[j] - total[i]) / c : 0 }
+  const lines = track.map(l => ({ a: l[0].t, b: l[l.length - 1].t + l[l.length - 1].d })), S = Math.round((hi - lo) / STEP) + 1, at = (s: number) => lo + s * STEP
+  // fits[s][line]: a start where a line begins, a voice right after it, silence in the pause before.
+  const fits = Array.from({ length: S }, (_, s) => Float32Array.from(lines, (l, i) => {
+    const a = l.a + at(s), q = i ? lines[i - 1].b + 0.8 + at(s) : a - 8
+    if (count[ix(a + 0.15)] - count[ix(a - 0.1)] < 3) return NaN
+    return mean(start, a - 0.1, a + 0.15) + mean(voice, a, Math.min(l.b + at(s), a + 3)) - (a - 0.2 - q > 1 ? 0.5 * mean(voice, q, a - 0.2) : 0)
+  }))
+  const all = fits.map(f => { let v = 0, k = 0; for (const x of f) if (!Number.isNaN(x)) { v += x; k++ } return { v: k >= 4 ? v / k : -Infinity, k } })
+  let best = 0
+  all.forEach((x, s) => { if (x.v > all[best].v) best = s })
+  if (all[best].v === -Infinity) return null
+  const second = Math.max(-Infinity, ...all.filter((_, s) => Math.abs(s - best) * STEP > 0.6).map(x => x.v))
+  const gain = (second === -Infinity ? 2.5 : all[best].v - second) * Math.sqrt(all[best].k), one = Math.round(at(best) * 100) / 100
+  const single: Fit = { shifts: lines.map(() => one), parts: 1, sure: gain > 2, gain }
+  if (hi - lo < 5.5 || lines.length < 12 || fits[best].some(Number.isNaN)) return single
+
+  // A clip may pause the song for a scene. Then the text shifts again halfway: only ever
+  // further, and only when the lines gain clearly by it.
+  const later = hi > -lo, value = (s: number, i: number) => { const v = fits[later ? s : S - 1 - s][i]; return Number.isNaN(v) ? -1 : v }, JUMP = 8.5
+  let cost = Float64Array.from({ length: S }, (_, s) => value(s, 0))
+  const came: Uint16Array[] = []
+  for (let i = 1; i < lines.length; i++) {
+    const next = new Float64Array(S), from = new Uint16Array(S)
+    let top = 0
+    for (let s = 0; s < S; s++) {
+      if (cost[s] > cost[top]) top = s
+      const stay = cost[s] >= cost[top] - JUMP
+      from[s] = stay ? s : top; next[s] = (stay ? cost[s] : cost[top] - JUMP) + value(s, i)
+    }
+    came.push(from); cost = next
   }
-  const all: { s: number; v: number }[] = []
-  for (let s = -limit; s <= limit + 1e-9; s += STEP) { const v = score(s); if (v !== null) all.push({ s, v }) }
-  if (all.length < 40) return null
-  const best = all.reduce((a, b) => b.v > a.v ? b : a), rest = all.filter(x => Math.abs(x.s - best.s) > 0.8)
-  const avg = all.reduce((t, x) => t + x.v, 0) / all.length, dev = Math.sqrt(all.reduce((t, x) => t + (x.v - avg) ** 2, 0) / all.length) || 1
-  const second = Math.max(...rest.map(x => x.v)), gain = (best.v - second) / dev
-  // The start and the end of the song must each back the answer: another song, or a version
-  // that is cut differently, pleases one of them only.
-  const inside = lines.flatMap((l, i) => l.a + best.s > from && l.a + best.s < from + size * STEP ? [i] : []), cut = inside[inside.length >> 1]
-  const backs = (only: (i: number) => boolean) => {
-    const at = score(best.s, only)
-    if (at === null) return true
-    const vs = all.map(x => score(x.s, only)).filter(v => v !== null), m = vs.reduce((a, b) => a + b, 0) / vs.length, d = Math.sqrt(vs.reduce((a, b) => a + (b - m) ** 2, 0) / vs.length) || 1
-    return (at - m) / d > 1.5
-  }
-  return { offset: Math.round(best.s * 100) / 100, sure: gain > 1.5 && (best.v - avg) / dev > 2.4 && backs(i => i < cut) && backs(i => i >= cut), gain }
+  let s = 0
+  cost.forEach((v, k) => { if (v > cost[s]) s = k })
+  const way = [s]
+  for (let i = came.length - 1; i >= 0; i--) { s = came[i][s]; way.push(s) }
+  const shifts = way.reverse().map(k => Math.round(at(later ? k : S - 1 - k) * 100) / 100), cuts = shifts.flatMap((x, i) => i && Math.abs(x - shifts[i - 1]) > 0.3 ? [i] : [])
+  // A piece of a line or two is a mistake, not a scene.
+  const sizes = [0, ...cuts, shifts.length].map((c, i, a) => i ? c - a[i - 1] : 99)
+  return cuts.length && cuts.length <= 2 && Math.min(...sizes) >= 4 ? { shifts, parts: cuts.length + 1, sure: false, gain } : single
 }

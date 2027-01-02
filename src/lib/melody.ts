@@ -1,3 +1,4 @@
+import { BANDS, SOUND } from './singing'
 import { beQuiet } from '../Desktop'
 import type { Note, Track } from './types'
 
@@ -35,8 +36,8 @@ export class MelodyEar {
   private re: Float32Array
   private im: Float32Array
   private mag: Float32Array
-  /** How much the last frame sounded like somebody singing: strong in the middle, with clear tones. */
-  voice = 0
+  /** The last frame as singing.ts wants it. */
+  readonly sound = new Float32Array(SOUND)
   constructor(private rate: number, readonly size: number) {
     this.win = Float32Array.from({ length: size }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / size))
     this.re = new Float32Array(size); this.im = new Float32Array(size); this.mag = new Float32Array(size / 2)
@@ -47,11 +48,11 @@ export class MelodyEar {
     const { size: n, re, im, mag } = this
     let loud = 0
     for (let i = 0; i < n; i++) { re[i] = left[i] * this.win[i]; im[i] = right[i] * this.win[i]; loud += left[i] * left[i] + right[i] * right[i] }
-    this.voice = -4
+    this.sound.fill(-3); this.sound[SOUND - 1] = 0
     if (loud / n < 1e-6) return null
     // Left and right go through one transform, as real and imaginary part, and are split after.
     fft(re, im)
-    let band = 0
+    const power = new Float64Array(2 * BANDS)
     for (let k = 1; k < n / 2; k++) {
       const a = re[k], b = im[k], c = re[n - k], d = im[n - k]
       const lr = (a + c) / 2, li = (b - d) / 2, rr = (b + d) / 2, ri = (c - a) / 2
@@ -60,8 +61,9 @@ export class MelodyEar {
       const f = (k * this.rate) / n
       // Kick and bass live below the voice.
       mag[k] = Math.sqrt(Math.sqrt(both) * middle) * (f < 170 ? (f / 170) ** 2 : 1)
-      if (f > 300 && f < 3500) band += mag[k] * mag[k]
+      if (f >= 100 && f < 9000) { const q = Math.floor(Math.log(f / 100) / Math.log(90) * BANDS); power[q] += (lr + rr) ** 2 + (li + ri) ** 2; power[BANDS + q] += side }
     }
+    power.forEach((v, i) => { this.sound[i] = Math.log10(v + 1e-3) })
     const out = new Float32Array(COUNT)
     let sum = 0
     for (let m = 0; m < COUNT; m++) {
@@ -83,7 +85,7 @@ export class MelodyEar {
     }
     if (!sum) return null
     for (let m = 0; m < COUNT; m++) out[m] *= COUNT / sum
-    this.voice = Math.log10(band / n + 1e-4) + 0.25 * Math.max(...out)
+    this.sound[SOUND - 1] = Math.max(...out)
     return out
   }
 }
@@ -144,7 +146,7 @@ export class MelodyBook {
   }
 }
 
-export interface Tap { hear(): Float32Array | null; /** How much the last frame sounded like singing. */ voice(): number; delay: number; close(): void }
+export interface Tap { hear(): Float32Array | null; /** The last frame, for finding the singing. */ sound(): Float32Array; delay: number; close(): void }
 
 /** Listens to what this very window plays. Nothing is recorded. `silent` keeps it off the speakers. */
 export async function tapOwnSound(ac: AudioContext, silent = false): Promise<Tap> {
@@ -169,7 +171,7 @@ export async function tapOwnSound(ac: AudioContext, silent = false): Promise<Tap
   const buf = ears.map(() => new Float32Array(size)), ear = new MelodyEar(ac.sampleRate, size)
   return {
     hear: () => { ears.forEach((a, i) => a.getFloatTimeDomainData(buf[i])); return ear.hear(buf[0], buf[1]) },
-    voice: () => ear.voice,
+    sound: () => ear.sound,
     delay: size / 2 / ac.sampleRate + 0.03,
     close: () => { src.disconnect(); stream.getTracks().forEach(t => t.stop()) },
   }

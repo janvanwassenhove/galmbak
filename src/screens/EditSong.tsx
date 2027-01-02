@@ -23,7 +23,7 @@ export function EditSong({ song, settings, tapFirst, tab: first, onChange, onBac
   if (job) return <Record song={song} settings={settings} job={job} onBack={() => setJob(null)} onSave={tracks => {
     // New timing makes tones that were worked out from the old one worthless.
     const timed = job === 'lines' || job === 'tap'
-    change(timed ? { ...forgetLearnt({ ...song, tracks }), synced: true, check: undefined } : { tracks, autoMelody: undefined }); setJob(null)
+    change(timed ? { ...forgetLearnt({ ...song, tracks }), synced: 'hand', check: undefined } : { tracks, autoMelody: undefined }); setJob(null)
   }} />
   const notes = song.tracks.flat(2), sung = notes.filter(n => n.pitch !== null).length
   const id = youtubeId(link)
@@ -40,7 +40,7 @@ export function EditSong({ song, settings, tapFirst, tab: first, onChange, onBac
       <div className="edit-head"><Cover song={song} /><div><h1 tabIndex={-1}>{song.title}</h1><p className="lead">{song.artist}</p></div>
         {song.source && <button className="main big" onClick={() => onTry(song)}><Icon name="mic" />Zingen</button>}</div>
       {song.check && <div className="notice"><span><b>Nakijken:</b> {song.check} Zing een stukje en schuif met ← → als de tekst niet gelijk loopt.</span>
-        <button onClick={() => onTry(song)}>Probeer</button><button className="main" onClick={() => change({ check: undefined, synced: true })}>Klopt</button></div>}
+        <button onClick={() => onTry(song)}>Probeer</button><button className="main" onClick={() => change({ check: undefined, synced: 'hand' })}>Klopt</button></div>}
       <Tabs label="Onderdelen van dit nummer" at={tab} onAt={setTab} tabs={[['song', 'Nummer'], ['look', 'Achtergrond'], ['text', 'Tekst en melodie'], ['karaoke', 'Karaoke']]} />
       <Panel id={tab}>
       {tab === 'song' && <>
@@ -84,7 +84,7 @@ export function EditSong({ song, settings, tapFirst, tab: first, onChange, onBac
           <div className="row">
             <button className={tapFirst ? 'main' : ''} onClick={() => setJob('tap')}>Tik de timing mee</button>
             <label className="inline">Verschuif tekst (s)
-              <input type="number" step="0.05" value={song.offset} onChange={e => change({ offset: Number(e.target.value) || 0, synced: true })} /></label>
+              <input type="number" step="0.05" value={song.offset} onChange={e => change({ offset: Number(e.target.value) || 0, synced: 'hand' })} /></label>
           </div>
         </section>
         <section className="box">

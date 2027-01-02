@@ -9,8 +9,8 @@ import { forgetLearnt, offsetFrom } from '../lib/sync'
 import { asKaraoke, withOffset } from '../lib/version'
 import { Dialog, Icon, Mark } from '../ui'
 import { openMedia, type Media } from '../lib/media'
-import { findOffset, Timeline } from '../lib/align'
-import { finish } from '../lib/learn'
+import { findShift, roomFor, Timeline } from '../lib/align'
+import { finish, needsSync } from '../lib/learn'
 import { tapOwnSound, type Tap } from '../lib/melody'
 import { audioContext, openMics, type MicSet } from '../lib/mics'
 import { gateOf, saveSong, type Settings } from '../lib/store'
@@ -33,7 +33,7 @@ export function Stage({ song: original, karaoke: wanted = false, acts, mode, sho
   const scoreEls = useRef<(HTMLElement | null)[]>([]), praiseEls = useRef<(HTMLElement | null)[]>([])
   const cardEls = useRef<(HTMLElement | null)[]>([])
   const media = useRef<Media | null>(null)
-  const offset = useRef(song.offset), byHand = useRef(!!original.synced)
+  const offset = useRef(song.offset), byHand = useRef(original.synced === 'hand')
   const [error, setError] = useState(''), [noMic, setNoMic] = useState(false)
   const [note, setNote] = useState(''), [tip, setTip] = useState(''), [waiting, setWaiting] = useState(true), [menu, setMenu] = useState(false), [sync, setSync] = useState<number | null>(null), [idle, setIdle] = useState(false)
   const [attempt, setAttempt] = useState(0)
@@ -59,7 +59,7 @@ export function Stage({ song: original, karaoke: wanted = false, acts, mode, sho
       try {
         // First time round, a YouTube song has no melody yet: work it out while it plays.
         // `false` means somebody wiped it, and does not want it back.
-        const learning = isDesktop && !karaoke && song.autoMelody !== false && song.source?.kind === 'youtube' && (!original.synced || song.tracks.flat(2).every(n => n.pitch === null))
+        const learning = isDesktop && !karaoke && song.autoMelody !== false && song.source?.kind === 'youtube' && (needsSync(original) || song.tracks.flat(2).every(n => n.pitch === null))
         // It hears everything this window plays, so the singers must not come out of the speakers then.
         const aloud = acts.some(a => (settings.mics[a.mic]?.voice ?? 0) > 0)
         if (!noMic) {
@@ -77,21 +77,20 @@ export function Stage({ song: original, karaoke: wanted = false, acts, mode, sho
         if (learning) tapOwnSound(audioContext()).then(x => { if (stop) x.close(); else tap = x }, e => console.warn(e))
         const keep = async () => {
           if (!tap) return
-          const { song: out, tones } = finish(original, listened, { tones: true, offset: offset.current, keepOffset: byHand.current })
+          const { song: out, tones } = finish(original, listened, { tones: true, length: m.duration(), offset: offset.current, keepOffset: byHand.current || original.synced === 'app' })
           // A short round hears only part of the text, so it may not decide about the rest.
-          if (!short || tones) await saveSong(out)
+          if (!short || (tones && byHand.current)) await saveSong(out)
         }
         /** Moves the text during the song as soon as two looks in a row agree. */
         const place = (now: number) => {
-          if (byHand.current || now < 25 || now - lastTry < 4) return
+          if (byHand.current || original.synced === 'app' || now < firstNote + 20 || now - lastTry < 4) return
           lastTry = now
-          const f = findOffset(song.tracks[0], listened)
-          if (f?.sure && guess !== null && Math.abs(f.offset - guess) < 0.15 && Math.abs(f.offset - offset.current) > 0.15) {
-            offset.current = f.offset
-            void saveSong({ ...original, offset: f.offset, synced: true, check: undefined })
+          const grid = listened.grid(), f = grid && findShift(original.tracks[0], grid, roomFor(m.duration(), original.textLength))
+          if (f?.sure && guess !== null && Math.abs(f.shifts[0] - guess) < 0.15 && Math.abs(f.shifts[0] - offset.current) > 0.15) {
+            offset.current = f.shifts[0]
             setTip('De app heeft de tekst gelijkgezet.')
           }
-          guess = f?.sure ? f.offset : null
+          guess = f?.sure ? f.shifts[0] : null
         }
         m.play()
         let prev = -1, seen = acts.map(() => -1)
@@ -108,7 +107,7 @@ export function Stage({ song: original, karaoke: wanted = false, acts, mode, sho
           if (tap && on) {
             const at = m.time() - tap.delay, last = listened.frames[listened.frames.length - 1]
             // During an advert the clock stands still: what sounds then is not the song.
-            if (!last || at > last.at + 0.015 || at < last.at - 1) { const x = tap.hear(); listened.add(at, tap.voice(), x); place(at) }
+            if (!last || at > last.at + 0.015 || at < last.at - 1) { const x = tap.hear(); listened.add(at, tap.sound(), x); place(at) }
           }
           if (on && prev >= 0) singers.forEach((s, i) => s.update(prev, sung, heard[i], together))
           prev = sung
@@ -167,7 +166,7 @@ export function Stage({ song: original, karaoke: wanted = false, acts, mode, sho
   const nudge = (d: number) => shift(Math.round((offset.current + d) * 100) / 100)
   const shift = (to: number) => {
     offset.current = to; byHand.current = true
-    const changed = { ...withOffset(original, karaoke, to), ...(karaoke ? {} : { synced: true, check: undefined }) }
+    const changed = { ...withOffset(original, karaoke, to), ...(karaoke ? {} : { synced: 'hand' as const, check: undefined }) }
     // Tones learnt with the text in the wrong place are wrong too; small steps do no harm.
     void saveSong(!karaoke && Math.abs(to - original.offset) > 0.25 ? forgetLearnt(changed) : changed)
     setNote(`Tekst ${to >= 0 ? '+' : '−'}${Math.abs(to).toFixed(2)} s`)

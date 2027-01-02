@@ -56,9 +56,11 @@ Een UltraStar-`.txt` plakken of een hele UltraStar-map kiezen werkt ook; daar zi
 
 Is er een clip, dan speelt die. Bij een mp3 krijg je een geanimeerde achtergrond. Per nummer kies je zelf bij **Bewerk** → **Achtergrond**.
 
-**Tekst en video gelijkzetten gaat automatisch.** Een clip begint vaak later dan de albumversie waarop de tekst getimed is. Klik op het startscherm op **Zet alles
-juist**: de app speelt je nummers stil af, hoort waar er gezongen wordt en legt de tekst daarop. Ze doet dat ook terwijl je een nieuw nummer zingt. Is ze niet zeker,
-dan verandert ze niets en krijgt het nummer "nakijken".
+**Tekst en video gelijkzetten gaat automatisch.** Een clip is vaak langer dan de albumversie waarop de tekst getimed is. Klik op het startscherm op **Zet alles
+juist**: de app speelt je nummers stil af, hoort waar gezongen wordt en waar regels beginnen, en legt de tekst daarop. Heeft de clip een extra stuk, dan
+schuift ze elk deel apart. Is ze niet helemaal zeker, dan krijgt het nummer "nakijken". Weet ze het niet, dan verandert ze niets.
+
+Gemeten op 79 echte nummers die de app nooit eerder hoorde: bij 71 tot 75 staat de tekst juist als ze het hele nummer hoort.
 
 Met de hand kan ook. Druk tijdens het zingen op **T** en daarna op spatie zodra
 je het eerste woord van de getoonde regel hoort. Alles schuift mee en wordt bewaard. Loopt hij pas later uit elkaar, kies dan **Bewerk** → **Tekst en melodie** →
@@ -82,3 +84,8 @@ voor minder animatie. Elke speler heeft een kleur én een vorm.
 
 `npm install`, dan `npm run dev` (browser), `npm run app` (app-venster) of `npm test`. Nummers staan dan in `data/`, of bij `npm run app`
 in de map van de app. Elke push naar `main` bouwt en publiceert een release; verhoog in `package.json` alleen MAJOR.MINOR.
+
+## Met dank aan
+
+De zangherkenning is getraind met de opnames en woordtijden van [JamendoLyrics](https://github.com/f90/jamendolyrics) (Durand, Stoller, Ewert). Alleen de geleerde
+getallen zitten in de app, geen muziek of teksten. Songteksten komen van [LRCLIB](https://lrclib.net).
