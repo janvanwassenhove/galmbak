@@ -16,12 +16,12 @@ function learn(notes: Note[], band: number, late = 0) {
   return { right: got.filter((g, i) => g !== null && off(g, notes[i].pitch!) < 1).length / notes.length, wrong: got.filter((g, i) => g !== null && off(g, notes[i].pitch!) >= 1).length / notes.length }
 }
 
-for (const song of demoSongs) test(`finds the sung tones inside a band: ${song.title}`, () => {
-  const notes = song.tracks[0].flat()
-  for (const [name, shift, band, late] of [['alone', 0, 0, 0], ['band', 0, 1, 0], ['low voice', -9, 1, 0], ['loud band', 3, 1.6, 0], ['text 80 ms late', 0, 1, 0.08]] as const) {
-    const r = learn(notes.map(n => ({ ...n, pitch: n.pitch! + shift })), band, late)
-    expect(r.right, name).toBeGreaterThan(name === 'alone' ? 0.95 : 0.8)
-  }
+const CASES = [['alone', 0, 0, 0], ['band', 0, 1, 0], ['low voice', -9, 1, 0], ['loud band', 3, 1.6, 0], ['text 80 ms late', 0, 1, 0.08]] as const
+
+// Minutes of music per test: slow build machines need more than the usual five seconds.
+for (const song of demoSongs) for (const [name, shift, band, late] of CASES) test(`finds the sung tones: ${song.title}, ${name}`, { timeout: 30000 }, () => {
+  const notes = song.tracks[0].flat().map(n => ({ ...n, pitch: n.pitch! + shift }))
+  expect(learn(notes, band, late).right).toBeGreaterThan(name === 'alone' ? 0.95 : 0.8)
 })
 
 test('leaves syllables without any sound open', () => {
