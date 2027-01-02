@@ -1,4 +1,5 @@
 import { parseLrc, searchLyrics, splitVideoTitle, type LyricHit } from './lyrics'
+import { learnFromFile } from './melody'
 import { openMedia, type Media } from './media'
 import { newId } from './ultrastar'
 import { findVideos, youtubeKey } from './youtubeSearch'
@@ -134,6 +135,16 @@ export async function addOne(job: Job, host: HTMLElement, alive: () => boolean, 
       return doubt
     }
     const m = await quietly(search)
+    if (m && job.kind === 'file') {
+      const out = toSong(heardIt(m, plays), source, artist, title)
+      if (out.state !== 'failed') {
+        onName(`${artist} – ${title}: melodie zoeken…`)
+        // Without a melody the song still works, on rhythm.
+        const learnt = await learnFromFile(out.song, () => {}, alive).catch(() => null)
+        if (learnt?.found) Object.assign(out.song, { tracks: learnt.tracks, autoMelody: true })
+      }
+      return out
+    }
     return m ? toSong(heardIt(m, plays), source, artist, title) : { state: 'failed', why: 'Geen tekst met timing gevonden.', artist, title }
   } catch (e) { return { state: 'failed', why: (e as Error).message, artist, title } }
 }

@@ -2,10 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { setEnergy, setMood } from '../lib/backdrop'
 import { drawStage, lineAt, type Group, type Lane } from '../lib/draw'
 import { hasClip, Scene } from '../Art'
+import { isDesktop } from '../Desktop'
 import { MAX_SCORE, MODES, praise, RACE_TARGET, shorten, Singer, trackEnd, type Heard } from '../lib/engine'
 import { Particles } from '../lib/fx'
 import { openMedia, type Media } from '../lib/media'
-import { openMics, type MicSet } from '../lib/mics'
+import { MelodyBook, tapOwnSound, type Tap } from '../lib/melody'
+import { audioContext, openMics, type MicSet } from '../lib/mics'
 import { gateOf, saveSong, type Settings } from '../lib/store'
 import type { Mode, Song } from '../lib/types'
 
@@ -34,7 +36,7 @@ export function Stage({ song, acts, mode, short, settings, onDone, onQuit, onEdi
   const firstNote = Math.min(...tracks.map(t => t[0][0].t))
 
   useEffect(() => {
-    let stop = false, raf = 0, ear = 0, mics: MicSet | null = null
+    let stop = false, raf = 0, ear = 0, tap: Tap | null = null, mics: MicSet | null = null
     const singers = acts.map((_, i) => new Singer(tracks[i % tracks.length], settings.difficulty))
     const groups: Group[] = tracks.flatMap((track, ti) => {
       const lanes = acts.flatMap((a, i) => i % tracks.length === ti ? [{ singer: singers[i], color: a.color, names: a.names }] : [])
@@ -53,6 +55,18 @@ export function Stage({ song, acts, mode, short, settings, onDone, onQuit, onEdi
         const m = await openMedia(song, host.current!, setError)
         if (stop) { m.destroy(); return mics?.close() }
         media.current = m
+        // First time round, a YouTube song has no melody yet: work it out while it plays.
+        // `false` means somebody wiped it, and does not want it back.
+        const books = tracks.map(t => new MelodyBook(t.flat()))
+        const learning = isDesktop && song.autoMelody !== false && song.source?.kind === 'youtube' && song.tracks.flat(2).every(n => n.pitch === null)
+        if (learning) tapOwnSound(audioContext()).then(x => { if (stop) x.close(); else tap = x }, e => console.warn(e))
+        const keep = async () => {
+          if (!tap) return
+          const done = books.map((b, i) => b.write(tracks[i])), all = tracks.flat(2).length
+          if (done.reduce((s, d) => s + d.found, 0) < all * 0.5) return
+          // A short round taught us the first part only; the rest stays as it was.
+          await saveSong({ ...song, offset: offset.current, autoMelody: true, tracks: song.tracks.map((t, i) => [...done[i].track, ...t.slice(done[i].track.length)]) })
+        }
         m.play()
         let prev = -1, seen = acts.map(() => -1)
         let t = 0, sung = 0, on = false, heard = acts.map(() => SILENT)
@@ -65,10 +79,14 @@ export function Stage({ song, acts, mode, short, settings, onDone, onQuit, onEdi
           sung = t - settings.latency
           if (mics) heard = mics.mics.map((x, i) => x.hear(gateOf(settings, acts[i].mic)))
           const together = mode !== 'coop' || singers.every((s, i) => s.noteAt(sung) < 0 || s.hitsAt(sung, heard[i]))
+          if (tap && on) {
+            const at = t - tap.delay, where = books.map(b => b.at(at)), tones = where.some(w => w >= 0) ? tap.hear() : null
+            if (tones) where.forEach((w, b) => { if (w >= 0) books[b].add(w, tones) })
+          }
           if (on && prev >= 0) singers.forEach((s, i) => s.update(prev, sung, heard[i], together))
           prev = sung
           const race = mode === 'race' && singers.some(s => s.score >= RACE_TARGET)
-          if (race || m.ended() || sung > end) { stop = true; done.current(singers.map(s => s.score)) }
+          if (race || m.ended() || sung > end) { stop = true; void keep().catch(e => console.warn(e)).then(() => done.current(singers.map(s => s.score))) }
         }
         const frame = () => {
           if (stop) return
@@ -108,7 +126,7 @@ export function Stage({ song, acts, mode, short, settings, onDone, onQuit, onEdi
         frame()
       } catch (e) { mics?.close(); mics = null; if (!stop) setError((e as Error).message) }
     })()
-    return () => { stop = true; cancelAnimationFrame(raf); clearInterval(ear); mics?.close(); media.current?.destroy(); media.current = null }
+    return () => { stop = true; cancelAnimationFrame(raf); clearInterval(ear); tap?.close(); mics?.close(); media.current?.destroy(); media.current = null }
   }, [noMic, attempt]) // eslint-disable-line
 
   const skip = () => {

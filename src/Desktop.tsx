@@ -10,6 +10,9 @@ interface Bridge {
 const bridge = (window as unknown as { mitysing?: Bridge }).mitysing
 const RELEASES = `https://github.com/janvanwassenhove/${import.meta.env.VITE_REPO ?? 'galmbak'}/releases/latest`
 
+/** In the app, hearing our own window needs no question to the user. */
+export const isDesktop = !!bridge
+
 let state: State | null = null
 let tell = (_: State) => {}
 bridge?.onUpdate(s => { state = s; tell(s) })

@@ -39,9 +39,15 @@ async function boot() {
     return app.quit()
   }
   // The page may use the mics and go full screen. What is embedded in it (YouTube) gets full screen only.
-  const allowed = (permission, url) => permission === 'fullscreen' || (ours(url) && ['media', 'persistent-storage'].includes(permission))
+  const allowed = (permission, url) => permission === 'fullscreen' || (ours(url) && ['media', 'persistent-storage', 'display-capture'].includes(permission))
   session.defaultSession.setPermissionRequestHandler((_w, p, done, d) => done(allowed(p, d.requestingUrl)))
   session.defaultSession.setPermissionCheckHandler((_w, p, origin) => allowed(p, origin))
+
+  // Lets the page hear its own window, to work out a melody. Never another window or the screen.
+  session.defaultSession.setDisplayMediaRequestHandler((request, answer) => {
+    if (request.frame && ours(request.frame.url)) answer({ video: request.frame, audio: request.frame, enableLocalEcho: true })
+    else answer({})
+  })
 
   win = new BrowserWindow({
     width: 1440, height: 900, minWidth: 900, minHeight: 600, show: !SMOKE,

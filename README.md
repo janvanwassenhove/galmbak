@@ -33,7 +33,14 @@ van je pc kunnen ook, liefst met de naam `Artiest - Titel.mp3`. De app zoekt per
 
 Voor titels zonder link zoekt de app zelf een video als je eenmalig een gratis YouTube-zoeksleutel instelt; de stappen staan in de app.
 
-Zonder melodie telt alleen het ritme. **Zing de melodie in** maakt er een volwaardig nummer van.
+### Melodie
+
+Zonder melodie telt alleen het ritme. Er zijn drie wegen:
+
+- **Automatisch** (experiment). Bij mp3's en video's van je pc gebeurt het bij het toevoegen. Bij YouTube luistert de app mee terwijl je het nummer de eerste
+  keer zingt; vanaf de tweede keer tellen de tonen. De app bewaart alleen noten, geen geluid. Er blijven fouten in, en een karaokeversie zonder zang werkt niet.
+- **Zing de melodie in** bij **Bewerk**: de beste zanger zingt het één keer voor. Juister.
+- Een **UltraStar-bestand**: daar zit ze meestal al in.
 
 Een UltraStar-`.txt` plakken of een hele UltraStar-map kiezen werkt ook; daar zit de melodie al in.
 

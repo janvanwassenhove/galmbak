@@ -2,23 +2,35 @@ import { useEffect, useRef, useState } from 'react'
 import { Cover, hasClip, Scene, sceneOf } from '../Art'
 import { SCENES } from '../lib/backdrop'
 import { drawStage } from '../lib/draw'
+import { learnFromFile, MelodyBook, tapOwnSound } from '../lib/melody'
 import { openMedia, type Media } from '../lib/media'
-import { median, openMics } from '../lib/mics'
+import { audioContext, median, openMics } from '../lib/mics'
 import { deleteSong, gateOf, saveSong, type Settings } from '../lib/store'
 import type { Note, Song, Track } from '../lib/types'
 import { toUltrastar, youtubeId } from '../lib/ultrastar'
 
-type Job = 'tap' | 'melody'
+type Job = 'tap' | 'melody' | 'listen'
 
 export function EditSong({ song, settings, tapFirst, onChange, onBack, onTry }: {
   song: Song; settings: Settings; tapFirst: boolean; onChange(s: Song): void; onBack(): void; onTry(s: Song): void
 }) {
-  const [job, setJob] = useState<Job | null>(null), [link, setLink] = useState(''), [sure, setSure] = useState(false)
+  const [job, setJob] = useState<Job | null>(null), [link, setLink] = useState(''), [sure, setSure] = useState(false), [learning, setLearning] = useState('')
+  const here = useRef(true)
+  useEffect(() => { here.current = true; return () => { here.current = false } }, [])
   const own = song.addedAt > 0
   const change = (p: Partial<Song>) => { const s = { ...song, ...p }; void saveSong(s); onChange(s) }
-  if (job) return <Record song={song} settings={settings} job={job} onBack={() => setJob(null)} onSave={tracks => { change({ tracks }); setJob(null) }} />
+  if (job) return <Record song={song} settings={settings} job={job} onBack={() => setJob(null)} onSave={tracks => { change({ tracks, ...(job === 'tap' ? {} : { autoMelody: job === 'listen' }) }); setJob(null) }} />
   const notes = song.tracks.flat(2), sung = notes.filter(n => n.pitch !== null).length
   const id = youtubeId(link)
+  const learn = async () => {
+    setLearning('Bezig…')
+    try {
+      const r = await learnFromFile(song, p => setLearning(`Bezig… ${Math.round(p * 100)}%`), () => here.current)
+      if (!r) return
+      if (r.found) change({ tracks: r.tracks, autoMelody: true })
+      setLearning(r.found ? '' : 'Geen melodie gevonden in dit bestand.')
+    } catch (e) { setLearning(`Dat lukt niet: ${(e as Error).message}`) }
+  }
   const download = () => {
     const a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob([toUltrastar(song)], { type: 'text/plain' }))
@@ -65,8 +77,15 @@ export function EditSong({ song, settings, tapFirst, onChange, onBack, onTry }: 
         </section>
         <section className="box">
           <h3>Melodie</h3>
-          <p>{sung ? `${sung} van ${notes.length} lettergrepen hebben een toon.` : 'Nog geen melodie: nu telt alleen of je op het juiste moment zingt.'} Laat de beste zanger het nummer één keer voorzingen. Dat wordt de melodie voor iedereen.</p>
-          <button onClick={() => setJob('melody')}>Zing de melodie in</button>
+          <p>{sung ? `${sung} van ${notes.length} lettergrepen hebben een toon.` : 'Nog geen melodie: nu telt alleen of je op het juiste moment zingt.'} </p>
+          <p className="hint">De app kan de melodie uit de muziek halen. Dat is een experiment: het werkt alleen als er gezongen wordt, dus niet met een karaokeversie, en er blijven fouten in. Voorzingen is juister.</p>
+          <div className="row">
+            {song.source.kind === 'file' && <button className={sung ? '' : 'main'} disabled={learning.startsWith('Bezig')} onClick={() => void learn()}>{learning.startsWith('Bezig') ? learning : 'Haal melodie uit het bestand'}</button>}
+            {song.source.kind === 'youtube' && <button className={sung ? '' : 'main'} onClick={() => setJob('listen')}>Luister de melodie af</button>}
+            <button onClick={() => setJob('melody')}>Zing de melodie in</button>
+            {sung > 0 && <button onClick={() => change({ autoMelody: false, tracks: song.tracks.map(t => t.map(l => l.map(n => ({ ...n, pitch: null })))) })}>Wis melodie</button>}
+          </div>
+          {learning && !learning.startsWith('Bezig') && <p className="hint warn" role="alert">{learning}</p>}
         </section>
       </>}
       <div className="row end">
@@ -86,6 +105,7 @@ function Record({ song, settings, job, onSave, onBack }: { song: Song; settings:
   const [notes, setNotes] = useState<Note[]>(() => song.tracks[0].flat().map(n => ({ ...n })))
   const at = useRef(0), held = useRef<number | null>(null)
   const samples = useRef<Map<number, number[]>>(new Map())
+  const books = useRef<MelodyBook[]>([])
   const [cursor, setCursor] = useState(0), [error, setError] = useState(''), [filled, setFilled] = useState(0)
   const track = song.tracks[part]
   const live = useRef(notes); live.current = notes
@@ -96,6 +116,8 @@ function Record({ song, settings, job, onSave, onBack }: { song: Song; settings:
       try {
         const mics = job === 'melody' ? await openMics([settings.mics[0]]) : null
         if (mics) close = mics.close
+        const tap = job === 'listen' ? await tapOwnSound(audioContext()) : null
+        if (tap) { close = tap.close; books.current = song.tracks.map(t => new MelodyBook(t.flat())) }
         if (stop) return close()
         const m = await openMedia(song, host.current!, setError)
         if (stop) return m.destroy()
@@ -114,6 +136,11 @@ function Record({ song, settings, job, onSave, onBack }: { song: Song; settings:
               samples.current.set(i, list)
               if (list.length === 4) setFilled(f => f + 1)
             }
+          }
+          if (tap && m.playing()) {
+            const where = books.current.map(b => b.at(t - tap.delay)), tones = where.some(w => w >= 0) ? tap.hear() : null
+            if (tones) where.forEach((w, b) => { if (w >= 0) books.current[b].add(w, tones) })
+            setFilled(books.current.reduce((s, b) => s + b.filled, 0))
           }
           if (canvas.current) drawStage(canvas.current, [{ track, lanes: [] }], t, 'classic')
         }
@@ -150,6 +177,7 @@ function Record({ song, settings, job, onSave, onBack }: { song: Song; settings:
   })
 
   const finish = () => {
+    if (job === 'listen') return onSave(books.current.map((b, i) => b.write(song.tracks[i]).track))
     let out = notes
     if (job === 'tap') {
       // Untouched syllables after the last tap move along with it, so the song stays in order.
@@ -175,7 +203,7 @@ function Record({ song, settings, job, onSave, onBack }: { song: Song; settings:
     <div className="stage">
       <div className="stage-top single"><div className={`screen ${song.source?.kind}`}><div className="host" ref={host} />
         {song.source?.kind !== 'youtube' && <div className="title-card"><Cover song={song} big /><h2>{song.title}</h2></div>}</div></div>
-      {job === 'melody' ? <canvas className="notes" ref={canvas} /> : (
+      {job !== 'tap' ? <canvas className="notes" ref={canvas} /> : (
         <div className="tap" data-testid="tap" onPointerDown={down} onPointerUp={up}>
           <p className="tap-line">{track[line].map((n, i) => {
             const k = starts[line] + i
@@ -184,10 +212,10 @@ function Record({ song, settings, job, onSave, onBack }: { song: Song; settings:
           <p className="tap-next">{track[line + 1]?.map(n => n.text).join('') ?? ''}</p>
         </div>)}
       <div className="stage-bar">
-        <span><b>{job === 'tap' ? 'Timing' : 'Melodie'}</b> {job === 'tap'
+        <span><b>{job === 'tap' ? 'Timing' : 'Melodie'}</b> {job === 'listen' ? `Laat het nummer uitspelen en klik dan Bewaar. ${filled}/${song.tracks.flat(2).length} lettergrepen gehoord.` : job === 'tap'
           ? `Houd spatie in zolang je een lettergreep hoort. Backspace: regel opnieuw. ${cursor}/${notes.length}`
           : `Zing mee, liefst met hoofdtelefoon. ${filled}/${notes.length} lettergrepen gehoord.`}</span>
-        {song.tracks.length > 1 && song.tracks.map((_, i) => <button key={i} aria-pressed={part === i} onClick={() => choose(i)}>Stem {i + 1}</button>)}
+        {job !== 'listen' && song.tracks.length > 1 && song.tracks.map((_, i) => <button key={i} aria-pressed={part === i} onClick={() => choose(i)}>Stem {i + 1}</button>)}
         {job === 'tap' && <button onClick={back}>Regel opnieuw</button>}
         <button onClick={onBack}>Annuleer</button>
         <button className="main" disabled={job === 'tap' ? !cursor : !filled} onClick={finish}>Bewaar</button>

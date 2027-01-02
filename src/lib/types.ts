@@ -32,6 +32,8 @@ export interface Song {
   scene?: number
   /** Why the automatic match needs a human eye. Gone once somebody approved it. */
   check?: string
+  /** The tones were worked out from the music, not written or sung in. */
+  autoMelody?: boolean
   addedAt: number
 }
 

@@ -9,7 +9,7 @@ const tags = (s: Song) => [
   !s.source && 'geen video',
   s.check && 'nakijken',
   s.tracks.length > 1 && 'duet',
-  s.tracks.flat(2).every(n => n.pitch === null) && 'alleen ritme',
+  s.tracks.flat(2).every(n => n.pitch === null) ? 'alleen ritme' : s.autoMelody && 'automatische melodie',
 ].filter(Boolean) as string[]
 
 interface Props {
