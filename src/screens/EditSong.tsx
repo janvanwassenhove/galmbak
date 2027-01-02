@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Cover, hasClip, Scene, sceneOf } from '../Art'
+import { Dialog, Icon, Panel, Tabs } from '../ui'
 import { Karaoke } from './Karaoke'
 import { SCENES } from '../lib/backdrop'
 import { drawStage } from '../lib/draw'
@@ -12,10 +13,11 @@ import { toUltrastar, youtubeId } from '../lib/ultrastar'
 
 type Job = 'tap' | 'melody' | 'listen'
 
-export function EditSong({ song, settings, tapFirst, onChange, onBack, onTry }: {
-  song: Song; settings: Settings; tapFirst: boolean; onChange(s: Song): void; onBack(): void; onTry(s: Song, karaoke?: boolean): void
+export function EditSong({ song, settings, tapFirst, tab: first, onChange, onBack, onTry }: {
+  tab?: string; song: Song; settings: Settings; tapFirst: boolean; onChange(s: Song): void; onBack(): void; onTry(s: Song, karaoke?: boolean): void
 }) {
   const [job, setJob] = useState<Job | null>(null), [link, setLink] = useState(''), [sure, setSure] = useState(false), [learning, setLearning] = useState('')
+  const [tab, setTab] = useState(tapFirst ? 'text' : first ?? 'song')
   const here = useRef(true)
   useEffect(() => { here.current = true; return () => { here.current = false } }, [])
   const own = song.addedAt > 0
@@ -41,23 +43,32 @@ export function EditSong({ song, settings, tapFirst, onChange, onBack, onTry }: 
   }
   return (
     <main className="narrow">
-      <div className="head"><h1>{song.title}</h1><button onClick={onBack}>Terug</button></div>
+      <div className="head"><button className="quiet" onClick={onBack}><Icon name="back" />Terug</button></div>
+      <div className="edit-head"><Cover song={song} /><div><h1 tabIndex={-1}>{song.title}</h1><p className="lead">{song.artist}</p></div>
+        {song.source && <button className="main big" onClick={() => onTry(song)}><Icon name="mic" />Zingen</button>}</div>
       {song.check && <div className="notice"><span><b>Nakijken:</b> {song.check} Zing een stukje en schuif met ← → als de tekst niet gelijk loopt.</span>
         <button onClick={() => onTry(song)}>Probeer</button><button className="main" onClick={() => change({ check: undefined })}>Klopt</button></div>}
+      <Tabs label="Onderdelen van dit nummer" at={tab} onAt={setTab} tabs={[['song', 'Nummer'], ['look', 'Achtergrond'], ['text', 'Tekst en melodie'], ['karaoke', 'Karaoke']]} />
+      <Panel id={tab}>
+      {tab === 'song' && <>
       <div className="two">
         <label>Artiest<input value={song.artist} onChange={e => change({ artist: e.target.value })} /></label>
         <label>Titel<input value={song.title} onChange={e => change({ title: e.target.value })} /></label>
       </div>
       <section className="box">
-        <h3>Video</h3>
+        <h2 className="sub">Video</h2>
         <p>{song.source?.kind === 'youtube' ? `YouTube: ${song.source.videoId}` : song.source?.kind === 'file' ? 'Een bestand van je pc.' : song.source ? 'Ingebouwd voorbeeld.' : 'Nog geen video gekoppeld.'}</p>
         <div className="row">
           <input className="grow" aria-label="Andere YouTube-link" placeholder="Plak een YouTube-link" value={link} onChange={e => setLink(e.target.value)} />
           <button disabled={!id} onClick={() => { change({ source: { kind: 'youtube', videoId: id! } }); setLink('') }}>Koppel</button>
         </div>
       </section>
-      {song.source && <section className="box">
-        <h3>Achtergrond</h3>
+      <div className="row end">
+        {own && <button className="danger" onClick={() => sure ? void deleteSong(song.id).then(onBack) : setSure(true)}>{sure ? 'Zeker? Klik nog eens' : 'Verwijder'}</button>}
+        <button onClick={download}>Exporteer als UltraStar</button>
+      </div></>}
+      {tab === 'look' && (song.source ? <>{song.source && <section className="box">
+        <h2 className="sub">Achtergrond</h2>
         <div className="row">
           {(song.source.kind === 'youtube' || (song.source.kind === 'file' && song.source.isVideo)) &&
             <button aria-pressed={hasClip(song)} onClick={() => change({ animated: false })}>Originele video</button>}
@@ -65,11 +76,11 @@ export function EditSong({ song, settings, tapFirst, onChange, onBack, onTry }: 
         </div>
         {!hasClip(song) && <div className="scene-preview"><Scene song={song} /></div>}
         {song.animated && song.source.kind === 'youtube' && <p className="hint">De YouTube-video blijft klein in beeld: daar komt het geluid vandaan.</p>}
-      </section>}
-      {song.source && <Karaoke song={song} onChange={change} onTry={() => onTry(song, true)} />}
-      {song.source && <>
+      </section>}</> : <p className="hint box">Koppel eerst een video bij Nummer.</p>)}
+      {tab === 'karaoke' && (song.source ? <Karaoke song={song} onChange={change} onTry={() => onTry(song, true)} /> : <p className="hint box">Koppel eerst een video bij Nummer.</p>)}
+      {tab === 'text' && (song.source ? <>
         <section className={`box ${tapFirst ? 'next' : ''}`}>
-          <h3>Timing</h3>
+          <h2 className="sub">Timing</h2>
           <p>{tapFirst ? 'Deze tekst heeft nog geen timing. Tik één keer mee met de muziek.' : 'Loopt de tekst niet per lettergreep mee? Tik hem opnieuw in.'}</p>
           <div className="row">
             <button className={tapFirst ? 'main' : ''} onClick={() => setJob('tap')}>Tik de timing mee</button>
@@ -78,7 +89,7 @@ export function EditSong({ song, settings, tapFirst, onChange, onBack, onTry }: 
           </div>
         </section>
         <section className="box">
-          <h3>Melodie</h3>
+          <h2 className="sub">Melodie</h2>
           <p>{sung ? `${sung} van ${notes.length} lettergrepen hebben een toon.` : 'Nog geen melodie: nu telt alleen of je op het juiste moment zingt.'} </p>
           <p className="hint">De app kan de melodie uit de muziek halen. Dat is een experiment: het werkt alleen als er gezongen wordt, dus niet met een karaokeversie, en er blijven fouten in. Voorzingen is juister.</p>
           <div className="row">
@@ -89,12 +100,8 @@ export function EditSong({ song, settings, tapFirst, onChange, onBack, onTry }: 
           </div>
           {learning && !learning.startsWith('Bezig') && <p className="hint warn" role="alert">{learning}</p>}
         </section>
-      </>}
-      <div className="row end">
-        {own && <button className="danger" onClick={() => sure ? void deleteSong(song.id).then(onBack) : setSure(true)}>{sure ? 'Zeker? Klik nog eens' : 'Verwijder'}</button>}
-        <button onClick={download}>Exporteer als UltraStar</button>
-        {song.source && <button className="main" onClick={() => onTry(song)}>Zingen</button>}
-      </div>
+      </> : <p className="hint box">Koppel eerst een video bij Nummer.</p>)}
+      </Panel>
     </main>
   )
 }
@@ -222,7 +229,7 @@ function Record({ song, settings, job, onSave, onBack }: { song: Song; settings:
         <button onClick={onBack}>Annuleer</button>
         <button className="main" disabled={job === 'tap' ? !cursor : !filled} onClick={finish}>Bewaar</button>
       </div>
-      {error && <div className="veil"><div className="card" role="alert"><h2>Dat lukt niet</h2><p>{error}</p><button className="main" onClick={onBack}>Terug</button></div></div>}
+      {error && <Dialog alert label="Dat lukt niet" onClose={onBack}><h2>Dat lukt niet</h2><p>{error}</p><button className="main" onClick={onBack}>Terug</button></Dialog>}
     </div>
   )
 }

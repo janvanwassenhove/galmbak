@@ -6,6 +6,7 @@ import { isDesktop } from '../Desktop'
 import { MAX_SCORE, MODES, praise, RACE_TARGET, shorten, Singer, trackEnd, type Heard } from '../lib/engine'
 import { Particles } from '../lib/fx'
 import { asKaraoke, withOffset } from '../lib/version'
+import { Dialog, Icon, Mark } from '../ui'
 import { openMedia, type Media } from '../lib/media'
 import { MelodyBook, tapOwnSound, type Tap } from '../lib/melody'
 import { audioContext, openMics, type MicSet } from '../lib/mics'
@@ -31,7 +32,7 @@ export function Stage({ song: original, karaoke: wanted = false, acts, mode, sho
   const media = useRef<Media | null>(null)
   const offset = useRef(song.offset)
   const [error, setError] = useState(''), [noMic, setNoMic] = useState(false)
-  const [note, setNote] = useState(''), [tip, setTip] = useState(''), [waiting, setWaiting] = useState(true), [paused, setPaused] = useState(false)
+  const [note, setNote] = useState(''), [tip, setTip] = useState(''), [waiting, setWaiting] = useState(true), [menu, setMenu] = useState(false), [idle, setIdle] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const done = useRef(onDone); done.current = onDone
 
@@ -151,26 +152,41 @@ export function Stage({ song: original, karaoke: wanted = false, acts, mode, sho
     void saveSong(withOffset(original, karaoke, offset.current))
     setNote(`Tekst ${offset.current >= 0 ? '+' : '−'}${Math.abs(offset.current).toFixed(2)} s`)
   }
-  const toggle = () => { const m = media.current; if (!m) return; if (m.playing()) { m.pause(); setPaused(true) } else { m.play(); setPaused(false) } }
+  const openMenu = () => { media.current?.pause(); setMenu(true) }
+  const goOn = () => { setMenu(false); media.current?.play() }
+  const restart = () => { setMenu(false); setWaiting(true); setAttempt(a => a + 1) }
 
+  // The buttons step aside while people sing, and return on any sign of life.
   useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onQuit()
-      else if (e.key === ' ') toggle()
-      else if (e.key === 's') skip()
-      else if (e.key === 'ArrowLeft') nudge(-0.05)
-      else if (e.key === 'ArrowRight') nudge(0.05)
-      else return
-      e.preventDefault()
-    }
+    let timer = 0
+    const wake = () => { setIdle(false); clearTimeout(timer); timer = window.setTimeout(() => setIdle(true), 3500) }
+    wake()
+    for (const e of ['pointermove', 'keydown', 'focusin']) addEventListener(e, wake)
+    return () => { clearTimeout(timer); for (const e of ['pointermove', 'keydown', 'focusin']) removeEventListener(e, wake) }
+  }, [])
+
+  // One listener for the whole song. Renewing it on every render lost the key that caused the render.
+  const onKey = useRef((_: KeyboardEvent) => {})
+  onKey.current = (e: KeyboardEvent) => {
+    // A focused button keeps its own space bar.
+    if (menu || (e.key === ' ' && (e.target as HTMLElement).closest('button'))) return
+    if (e.key === 'Escape' || e.key === ' ') openMenu()
+    else if (e.key === 's') skip()
+    else if (e.key === 'ArrowLeft') nudge(-0.05)
+    else if (e.key === 'ArrowRight') nudge(0.05)
+    else return
+    e.preventDefault()
+  }
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => onKey.current(e)
     addEventListener('keydown', key)
     return () => removeEventListener('keydown', key)
-  })
+  }, [])
   useEffect(() => { if (note) { const t = setTimeout(() => setNote(''), 1500); return () => clearTimeout(t) } }, [note])
 
   const side = (right: boolean) => acts.map((a, i) => (i % 2 === 1) === right && (
     <div className="act" key={i} ref={e => { cardEls.current[i] = e }} style={{ '--c': a.color } as React.CSSProperties}>
-      <span className="act-name">{a.label}</span>
+      <span className="act-name"><Mark color={a.color} />{a.label}</span>
       <b className="act-score" data-testid={`score-${i}`} ref={e => { scoreEls.current[i] = e }}>0</b>
       <span className="act-bar" /><span className="act-level" />
       <span className="act-praise" ref={e => { praiseEls.current[i] = e }} />
@@ -178,7 +194,8 @@ export function Stage({ song: original, karaoke: wanted = false, acts, mode, sho
   ))
 
   return (
-    <div className="stage">
+    <main className={`stage ${idle && !waiting ? 'idle' : ''}`}>
+      <h1 className="sr" tabIndex={-1}>{song.title} van {song.artist}</h1>
       <div className="stage-top">
         <div className="acts">{side(false)}</div>
         <div className={`screen ${song.source?.kind ?? ''} ${hasClip(song) ? '' : 'animated'}`}>
@@ -187,18 +204,24 @@ export function Stage({ song: original, karaoke: wanted = false, acts, mode, sho
         </div>
         <div className="acts right">{side(true)}</div>
       </div>
-      <canvas ref={canvas} className="notes" />
+      <canvas ref={canvas} className="notes" role="img" aria-label="Notenbalken en songtekst" />
       <div className="stage-bar">
         <span><b>{MODES[mode].name}{karaoke && ' · karaoke'}</b> {note || (waiting && !error ? 'Video laden…' : tip || MODES[mode].rule)}</span>
         {waiting && <button onClick={() => media.current?.play()}>Start video</button>}
-        <button onClick={toggle}>{paused ? 'Verder' : 'Pauze'}</button>
-        <button onClick={skip}>Sla intro over</button>
+        <button onClick={openMenu}><Icon name="pause" />Pauze</button>
+        <button onClick={skip}><Icon name="skip" />Sla intro over</button>
         <button onClick={() => nudge(-0.05)} title="Pijltje links">Tekst vroeger</button>
         <button onClick={() => nudge(0.05)} title="Pijltje rechts">Tekst later</button>
-        <button onClick={onQuit}>Stop</button>
       </div>
+      {menu && !error && <Dialog label="Pauze" className="pause" onClose={goOn}>
+        <h2>Pauze</h2><p>{song.title} · {song.artist}</p>
+        <button className="main big" data-first onClick={goOn}><Icon name="play" />Verder zingen</button>
+        <button className="big" onClick={restart}><Icon name="again" />Opnieuw beginnen</button>
+        <div className="shift"><span>Loopt de tekst niet gelijk?</span><div className="row center"><button onClick={() => nudge(-0.05)}>Vroeger</button><output>{offset.current.toFixed(2)} s</output><button onClick={() => nudge(0.05)}>Later</button></div></div>
+        <button className="big" onClick={onQuit}><Icon name="close" />Stoppen</button>
+      </Dialog>}
       {error && (
-        <div className="veil"><div className="card" role="alert">
+        <Dialog alert label="Dat lukt niet" onClose={onQuit}>
           <h2>Dat lukt niet</h2><p>{error}</p>
           <div className="row">
             <button className="main" onClick={() => setAttempt(a => a + 1)}>Opnieuw</button>
@@ -206,8 +229,8 @@ export function Stage({ song: original, karaoke: wanted = false, acts, mode, sho
             {onEdit && /video|youtube/i.test(error) && <button onClick={onEdit}>Kies een andere video</button>}
             <button onClick={onQuit}>Terug</button>
           </div>
-        </div></div>
+        </Dialog>
       )}
-    </div>
+    </main>
   )
 }

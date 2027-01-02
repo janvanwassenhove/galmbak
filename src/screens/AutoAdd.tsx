@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { addOne, parseTitleLine, type Job, type Outcome } from '../lib/auto'
 import { playlistVideos } from '../lib/media'
 import { loadSongs, saveSong } from '../lib/store'
+import { FilePick } from '../ui'
 import { setYoutubeKey, youtubeKey } from '../lib/youtubeSearch'
 import type { Song } from '../lib/types'
 import { playlistId, youtubeId } from '../lib/ultrastar'
@@ -52,12 +53,12 @@ export function AutoAdd({ onSaved, onOpen, onManual }: { onSaved(): void; onOpen
   }
   const done = rows.filter(r => r.out).length, count = (s: Outcome['state']) => rows.filter(r => r.out?.state === s).length
   return (
-    <section className="auto">
+    <section className="auto box" aria-label="Automatisch toevoegen">
       <label>Plak YouTube-links, een afspeellijst of een lijst met titels
         <textarea autoFocus rows={5} value={text} disabled={busy} onChange={e => setText(e.target.value)} placeholder={'https://www.youtube.com/watch?v=…\nhttps://www.youtube.com/playlist?list=…\nABBA - Waterloo\nStromae - Papaoutai'} /></label>
       <div className="row">
         <button className="main big" disabled={busy || !text.trim()} onClick={() => void run([])}>{busy ? `Bezig… ${done}/${rows.length || '?'}` : 'Voeg automatisch toe'}</button>
-        <label className="button" aria-disabled={busy}>Of kies mp3’s en video’s<input hidden multiple disabled={busy} data-testid="auto-files" type="file" accept="audio/*,video/*" onChange={e => { const f = [...e.target.files ?? []]; e.target.value = ''; if (f.length) void run(f) }} /></label>
+        <FilePick multiple disabled={busy} data-testid="auto-files" accept="audio/*,video/*" onFiles={f => void run(f)}>Of kies mp3’s en video’s</FilePick>
       </div>
       <details><summary>Titels zonder link: {key ? 'zoeksleutel ingesteld' : 'eenmalig een gratis zoeksleutel nodig'}</summary>
         <p>Met een sleutel zoekt de app zelf de video bij elke titel, tot ongeveer 100 per dag.</p>

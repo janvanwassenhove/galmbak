@@ -3,6 +3,7 @@ import { probe, type Job } from '../lib/auto'
 import { clock, fitOf, looksLikeLrc, parseLrc, plainTrack, rankLyrics, searchLyrics, splitVideoTitle, type LyricHit } from '../lib/lyrics'
 import { saveSong } from '../lib/store'
 import type { Song, Source } from '../lib/types'
+import { FilePick, Icon } from '../ui'
 import { AutoAdd, isVideo } from './AutoAdd'
 import { decodeText, looksLikeUltrastar, newId, parseUltrastar, youtubeId } from '../lib/ultrastar'
 
@@ -93,10 +94,9 @@ export function AddSong({ onSaved, onImported, onBack }: { onSaved(s: Song, need
       onSaved(song, timing)
     } catch (e) { setMsg((e as Error).message) }
   }
-  const take = async (list: FileList | null) => {
-    if (!list?.length) return
+  const take = async (list: File[]) => {
     setBusy(true)
-    const { songs, failed } = await importFiles([...list])
+    const { songs, failed } = await importFiles(list)
     setBusy(false)
     setImported(`${songs.length} nummer${songs.length === 1 ? '' : 's'} toegevoegd.${failed.length ? ` Mislukt: ${failed.join('; ')}` : ''}`)
     if (songs.length) onImported()
@@ -107,19 +107,17 @@ export function AddSong({ onSaved, onImported, onBack }: { onSaved(s: Song, need
     : text.trim() ? 'Tekst zonder timing: die tik je hierna mee met de muziek.' : ''
   return (
     <main className="narrow">
-      <div className="head"><h1>Nummers toevoegen</h1><button onClick={onBack}>Terug</button></div>
+      <div className="head"><button className="quiet" onClick={onBack}><Icon name="back" />Terug</button><h1 tabIndex={-1}>Nummers toevoegen</h1></div>
       <AutoAdd onSaved={onImported} onOpen={s => onSaved(s, false)} onManual={byHand} />
       <details ref={manual}><summary>Liever zelf invullen</summary>
       <label>YouTube-link
         <input value={link} placeholder="https://www.youtube.com/watch?v=…" onChange={e => void changeLink(e.target.value)} />
       </label>
       {link && !id && <p className="hint warn">Dit is geen YouTube-link.</p>}
-      <div className="row"><span className="hint">Geen goede video?</span><label className="button">Kies een mp3 of video van je pc<input hidden data-testid="own" type="file" accept="audio/*,video/*" onChange={e => {
-        const f = e.target.files?.[0]
-        if (!f) return
+      <div className="row"><span className="hint">Geen goede video?</span><FilePick data-testid="own" accept="audio/*,video/*" onFiles={([f]) => {
         setLink(''); setFile(f)
         const s = splitVideoTitle(f.name.replace(/\.[^.]+$/, '')); setTitle(t => t || s.title); setArtist(a => a || s.artist)
-      }} /></label></div>
+      }}>Kies een mp3 of video van je pc</FilePick></div>
       {source && <div className={`preview ${file && !isVideo(file) ? 'sound' : ''}`}><div className="host" ref={preview} />
         <p className="hint" role="note">{file && <b>{file.name}<br /></b>}{check}{length > 0 && ` Lengte ${clock(length)}.`}{file && !isVideo(file) && ' Je krijgt een geanimeerde achtergrond.'}</p></div>}
       <div className="two">
@@ -143,11 +141,11 @@ export function AddSong({ onSaved, onImported, onBack }: { onSaved(s: Song, need
       <div className="row end"><button className="main" disabled={!text.trim() || busy} onClick={() => void save()}>Bewaar</button></div>
       </details>
       <section className="box">
-        <h3>Heb je al een UltraStar-map?</h3>
+        <h2 className="sub">Heb je al een UltraStar-map?</h2>
         <p>Kies de map. Alle nummers met hun mp3 of video komen in één keer binnen.</p>
         <div className="row">
-          <label className="button">Kies map<input hidden type="file" {...{ webkitdirectory: '' }} onChange={e => void take(e.target.files)} /></label>
-          <label className="button">Kies losse bestanden<input hidden data-testid="files" type="file" multiple accept=".txt,audio/*,video/*" onChange={e => void take(e.target.files)} /></label>
+          <FilePick {...{ webkitdirectory: '' }} onFiles={f => void take(f)}>Kies map</FilePick>
+          <FilePick data-testid="files" multiple accept=".txt,audio/*,video/*" onFiles={f => void take(f)}>Kies losse bestanden</FilePick>
         </div>
         {imported && <p className="hint" role="status">{imported}</p>}
       </section>

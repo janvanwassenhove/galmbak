@@ -1,5 +1,5 @@
-import '@fontsource/bowlby-one'
-import '@fontsource-variable/rubik'
+import '@fontsource-variable/lexend'
+import '@fontsource-variable/unbounded'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import './styles.css'

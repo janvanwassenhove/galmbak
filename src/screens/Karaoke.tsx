@@ -4,6 +4,7 @@ import { clock } from '../lib/lyrics'
 import type { Song, Source } from '../lib/types'
 import { youtubeId } from '../lib/ultrastar'
 import { findVideos, youtubeKey, type Found } from '../lib/youtubeSearch'
+import { FilePick } from '../ui'
 import { isVideo } from './AutoAdd'
 
 /** The second version of a song, for singing without the singer. */
@@ -37,7 +38,7 @@ export function Karaoke({ song, onChange, onTry }: { song: Song; onChange(p: Par
   const soft = k?.source.kind === 'file' && k.source.soft
   return (
     <section className="box">
-      <h3>Karaokeversie</h3>
+      <h2 className="sub">Karaokeversie</h2>
       <p>{!k ? 'Nog geen. Met een karaokeversie kies je voor het zingen of je de artiest hoort.'
         : soft ? 'Je eigen bestand, met de zang zachter.' : k.source.kind === 'youtube' ? `YouTube: ${k.source.videoId}` : 'Een apart bestand van je pc.'}</p>
       {k ? <>
@@ -56,7 +57,7 @@ export function Karaoke({ song, onChange, onTry }: { song: Song; onChange(p: Par
         <div className="row">
           {youtubeKey() ? <button disabled={busy} onClick={() => void search()}>Zoek karaokeversies</button>
             : <a className="button" target="_blank" rel="noreferrer" href={`https://www.youtube.com/results?${new URLSearchParams({ search_query: `${song.artist} ${song.title} karaoke` })}`}>Zoek op YouTube</a>}
-          <label className="button">Kies een bestand<input hidden data-testid="karaoke-file" type="file" accept="audio/*,video/*" disabled={busy} onChange={e => { const f = e.target.files?.[0]; if (f) void use({ kind: 'file', blob: f, isVideo: isVideo(f) }) }} /></label>
+          <FilePick data-testid="karaoke-file" accept="audio/*,video/*" disabled={busy} onFiles={([f]) => void use({ kind: 'file', blob: f, isVideo: isVideo(f) })}>Kies een bestand</FilePick>
           {own && <button disabled={busy} onClick={() => { onChange({ karaoke: { source: { kind: 'file', isVideo: (song.source as { isVideo: boolean }).isVideo, soft: true }, offset: song.offset } }); setMsg('Werkt alleen bij stereo, en je blijft de zanger zachtjes horen.') }}>Zet de zang zachter</button>}
         </div>
         {found && found.length > 0 && <ul className="hits">{found.map(f => <li key={f.videoId}><button onClick={() => void use({ kind: 'youtube', videoId: f.videoId })}><b>{f.title}</b><span>{clock(f.length)}</span></button></li>)}</ul>}

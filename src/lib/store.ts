@@ -63,14 +63,15 @@ export async function loadSongs(): Promise<Song[]> {
 }
 
 export interface MicSetup { deviceId: string; label: string; channel: 'mono' | 0 | 1; gate?: number; /** How loud this voice comes out of the speakers, 0 to 1. */ voice?: number }
-export interface Settings { mics: MicSetup[]; reverb: number; gate: number; latency: number; difficulty: Difficulty; names: string[] }
+export interface Settings { mics: MicSetup[]; reverb: number; gate: number; latency: number; difficulty: Difficulty; names: string[]
+  textSize: 'normal' | 'large' | 'huge'; contrast: boolean; calm: boolean; /** The getting-started card was put away. */ started: boolean }
 export const MAX_MICS = 4
 /** Mics differ in loudness, so each can have its own threshold. */
 export const gateOf = (s: Settings, mic: number) => s.mics[mic]?.gate ?? s.gate
 
 const DEFAULTS: Settings = {
   mics: [{ deviceId: 'default', label: 'Standaardmicro', channel: 'mono' }],
-  reverb: 0.3, gate: 0.015, latency: 0.08, difficulty: 'easy', names: ['Speler 1', 'Speler 2', 'Speler 3', 'Speler 4'],
+  reverb: 0.3, gate: 0.015, latency: 0.08, difficulty: 'easy', textSize: 'normal', contrast: false, calm: false, started: false, names: ['Speler 1', 'Speler 2', 'Speler 3', 'Speler 4'],
 }
 function read<T>(key: string, fallback: T): T {
   try { return JSON.parse(localStorage.getItem(key) ?? 'null') ?? fallback } catch { return fallback }
@@ -81,6 +82,7 @@ export const saveSettings = (s: Settings) => localStorage.setItem('galmbak.setti
 export interface HighScore { name: string; score: number }
 let scores: Record<string, HighScore[]> = {}
 export const highScores = (id: string) => scores[id] ?? []
+export const hasSung = () => Object.keys(scores).length > 0
 export async function addHighScores(id: string, list: HighScore[]) {
   // Read first: a tab opened for casting may have added scores in the meantime.
   scores = await (await api('scores')).json()

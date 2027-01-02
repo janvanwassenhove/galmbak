@@ -1,19 +1,21 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { HOUSE, setMood, startBackdrop } from './lib/backdrop'
 import { addHighScores, loadSettings, loadSongs, saveSettings, type Settings } from './lib/store'
 import { MAX_SCORE, RACE_TARGET } from './lib/engine'
 import type { Mode, Song } from './lib/types'
 import { DesktopButtons, UpdateBanner } from './Desktop'
+import { applyLook } from './lib/look'
+import { Icon, Logo } from './ui'
 import { AddSong } from './screens/AddSong'
 import { EditSong } from './screens/EditSong'
 import { Library } from './screens/Library'
-import { Mics } from './screens/Mics'
+import { Preferences } from './screens/Preferences'
 import { Party } from './screens/Party'
 import { Results } from './screens/Results'
 import { Stage, type Act } from './screens/Stage'
 
 interface Gig { song: Song; acts: Act[]; mode: Mode; short: boolean; karaoke?: boolean }
-type View = { at: 'songs' } | { at: 'party' } | { at: 'mics' } | { at: 'add' } | { at: 'edit'; song: Song; tap: boolean }
+type View = { at: 'songs' } | { at: 'party' } | { at: 'settings' } | { at: 'add' } | { at: 'edit'; song: Song; tap: boolean; tab?: string }
   | { at: 'sing'; gig: Gig } | { at: 'result'; gig: Gig; scores: number[] }
 
 export function App() {
@@ -29,6 +31,14 @@ function Screens() {
   const refresh = useCallback(() => loadSongs().then(setSongs, e => setFailed(`De nummers laden niet: ${e}`)), [])
   useEffect(() => { void refresh() }, [refresh])
   useEffect(() => { if (view.at !== 'sing' && view.at !== 'result' && view.at !== 'party') setMood(...HOUSE) }, [view.at])
+  useLayoutEffect(() => applyLook(settings), [settings])
+  // A new screen starts at its heading, for the eye, the keyboard and the screen reader alike.
+  const first = useRef(true)
+  useEffect(() => {
+    document.title = `${{ songs: 'Nummers', party: 'Feest', settings: 'Instellingen', add: 'Nummers toevoegen', edit: 'Bewerk', sing: 'Zingen', result: 'Uitslag' }[view.at]} · mITySing`
+    if (first.current) { first.current = false; return }
+    scrollTo(0, 0); document.querySelector<HTMLElement>('main h1')?.focus({ preventScroll: true })
+  }, [view.at])
   const change = (s: Settings) => { setSettings(s); saveSettings(s) }
   const home = () => { void refresh(); setView({ at: 'songs' }) }
   const full = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()
@@ -43,25 +53,27 @@ function Screens() {
   }
   return (
     <>
-      <nav>
-        <b className="logo">mITySing</b>
-        {([['songs', 'Nummers'], ['party', 'Feest'], ['mics', 'Micro’s']] as const).map(([at, l]) =>
-          <button key={at} aria-current={view.at === at ? 'page' : undefined} onClick={() => { void refresh(); setView({ at }) }}>{l}</button>)}
-        <span className="push" /><DesktopButtons />
-        <button onClick={() => void full()}>Volledig scherm</button>
-      </nav>
+      <header className="top">
+        <a className="skip" href="#inhoud">Naar de inhoud</a>
+        <Logo />
+        <nav aria-label="Hoofdmenu">{([['songs', 'Nummers', 'songs'], ['party', 'Feest', 'party'], ['settings', 'Instellingen', 'settings']] as const).map(([at, l, icon]) =>
+          <button key={at} aria-current={view.at === at ? 'page' : undefined} onClick={() => { void refresh(); setView({ at }) }}><Icon name={icon} />{l}</button>)}</nav>
+        <div className="tools"><DesktopButtons /><button onClick={() => void full()}><Icon name="full" />Volledig scherm</button></div>
+      </header>
       <UpdateBanner />
-      {failed && <p className="hint warn">{failed}</p>}
-      {view.at === 'songs' && <Library songs={songs} settings={settings} onSettings={change} onAdd={() => setView({ at: 'add' })} onMics={() => setView({ at: 'mics' })}
-        onEdit={song => setView({ at: 'edit', song, tap: false })} onSing={(song, acts, mode, short, karaoke) => setView({ at: 'sing', gig: { song, acts, mode, short, karaoke } })} />}
+      <div id="inhoud" tabIndex={-1}>
+      {failed && <p className="hint warn" role="alert">{failed}</p>}
+      {view.at === 'songs' && <Library songs={songs} settings={settings} onSettings={change} onAdd={() => setView({ at: 'add' })} onMics={() => setView({ at: 'settings' })} onParty={() => setView({ at: 'party' })}
+        onEdit={(song, tab) => setView({ at: 'edit', song, tap: false, tab })} onSing={(song, acts, mode, short, karaoke) => setView({ at: 'sing', gig: { song, acts, mode, short, karaoke } })} />}
       {view.at === 'party' && <Party songs={songs} settings={settings} onExit={home} />}
-      {view.at === 'mics' && <Mics settings={settings} onSettings={change} />}
+      {view.at === 'settings' && <Preferences settings={settings} onSettings={change} />}
       {view.at === 'add' && <AddSong onBack={home} onImported={() => void refresh()} onSaved={(song, tap) => setView({ at: 'edit', song, tap })} />}
-      {view.at === 'edit' && <EditSong song={view.song} settings={settings} tapFirst={view.tap} onBack={home}
+      {view.at === 'edit' && <EditSong song={view.song} settings={settings} tapFirst={view.tap} tab={view.tab} onBack={home}
         onChange={song => { setSongs(all => all.map(s => s.id === song.id ? song : s)); setView(v => v.at === 'edit' ? { ...v, song, tap: v.tap && song.tracks === v.song.tracks } : v) }}
         onTry={(song, karaoke) => setView({ at: 'sing', gig: { song, karaoke, mode: 'classic', short: false, acts: [{ names: [settings.names[0]], label: settings.names[0], color: '#ff5d3b', mic: 0 }] } })} />}
       {view.at === 'result' && <Results ranks full={view.gig.mode === 'race' ? RACE_TARGET : MAX_SCORE} title={view.gig.song.title} rows={view.gig.acts.map((a, i) => ({ label: a.label, color: a.color, score: view.scores[i] }))}>
-        <button onClick={() => setView({ at: 'sing', gig: view.gig })}>Nog eens</button><button className="main" onClick={home}>Volgend nummer</button></Results>}
+        <button className="big" onClick={() => setView({ at: 'sing', gig: view.gig })}><Icon name="again" />Nog eens</button><button className="main big" onClick={home}>Volgend nummer</button></Results>}
+      </div>
     </>
   )
 }

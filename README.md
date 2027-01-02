@@ -13,18 +13,18 @@ Daarna meldt mITySing zelf wanneer er een update is. Je nummers blijven bij een 
 - **HDMI** heeft de minste vertraging en is de beste keuze. Het gewone venster volstaat.
 - **Casten**: klik **Naar tv**. mITySing opent in Chrome met dezelfde nummers. Kies daar menu → Casten → bron "Tabblad".
   Cast niet de YouTube-video zelf, anders zijn tekst en noten weg. Laat het mITySing-venster open; de micro's blijven aan de pc.
-- Ga daarna in dat Chrome-tabblad naar **Micro's** → **Meet automatisch** met micro 1 bij de tv-luidspreker.
+- Ga daarna in dat Chrome-tabblad naar **Instellingen** → **Tv en geluid** → **Meet automatisch** met micro 1 bij de tv-luidspreker.
 - Zet de **drempel** net boven het geluid van de tv, anders zingt de tv mee voor punten.
 
 ## Meerdere micro's
 
-Tot vier tegelijk: losse USB-micro's, SingStar-ontvangers (twee micro's op één stekker) of een mix. Open **Micro's** een
+Tot vier tegelijk: losse USB-micro's, SingStar-ontvangers (twee micro's op één stekker) of een mix. Open **Instellingen** een
 keer: alles wat aangesloten is, wordt vanzelf gekozen. Elke micro heeft een eigen drempel. Bij het kiezen van een nummer
 bepaal je wie welke micro heeft. In Feest krijgt elke ploeg twee micro's als er vier zijn en elke ploeg minstens twee zangers heeft.
 
 ### Je stem door de boxen
 
-Bij **Micro's** → **Stem door de boxen** zet je per micro het volume, met galm erbij. Bedoeld voor HDMI (tv in spelmodus) of boxen aan de pc, niet om te casten.
+Bij **Instellingen** → **Tv en geluid** zet je per micro het volume, met galm erbij. Bedoeld voor HDMI (tv in spelmodus) of boxen aan de pc, niet om te casten.
 Standaard staat het uit. Piept het, dan dempt de app die micro even. Terwijl de app een melodie leert, blijft je stem uit de boxen weg.
 
 ## Een nummer toevoegen
@@ -60,7 +60,12 @@ Loopt de tekst voor of achter? Pijltje links of rechts tijdens het zingen. Dat w
 
 ## Toetsen
 
-Spatie: pauze. S: intro overslaan. ← →: tekst vroeger of later. Esc: stoppen.
+Esc of spatie: pauzemenu. S: intro overslaan. ← →: tekst vroeger of later. De hele app werkt met alleen het toetsenbord.
+
+## Toegankelijkheid
+
+Bij **Instellingen** → **Spel en weergave** staan tekstgrootte (ook van de songtekst), hoog contrast en minder beweging. De app volgt ook de Windows-instelling
+voor minder animatie. Elke speler heeft een kleur én een vorm.
 
 ## Goed om te weten
 

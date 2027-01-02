@@ -1,9 +1,10 @@
 import { fold, Singer, turnOf } from './engine'
 import type { Particles } from './fx'
-import type { Line, Mode, Note, Track } from './types'
+import { isCalm, textScale } from './look'
+import { COLORS, SHAPES, type Line, type Mode, type Note, type Track } from './types'
 
 const WHITE = '#ffffff', INK = '#070a18', GOLD = '#ffc940'
-const DISPLAY = '"Bowlby One", sans-serif'
+const DISPLAY = '"Lexend Variable", sans-serif'
 
 /** A line stays up for a moment after its last note, then makes way for the next. */
 export function lineAt(track: Track, t: number): number {
@@ -26,6 +27,16 @@ const alpha = (hex: string, a: number) => hex + Math.round(a * 255).toString(16)
 
 function pill(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
   c.beginPath(); c.roundRect(x, y, Math.max(w, 3), h, Math.min(h, Math.max(w, 3)) / 2)
+}
+/** The shape that goes with a singer's colour. */
+function mark(c: CanvasRenderingContext2D, x: number, y: number, r: number, color: string) {
+  const shape = SHAPES[Math.max(0, COLORS.indexOf(color))]
+  c.fillStyle = color; c.beginPath()
+  if (shape === 'circle') c.arc(x, y, r, 0, 7)
+  else if (shape === 'square') c.rect(x - r * 0.9, y - r * 0.9, r * 1.8, r * 1.8)
+  else if (shape === 'triangle') { c.moveTo(x, y - r); c.lineTo(x + r * 1.1, y + r * 0.9); c.lineTo(x - r * 1.1, y + r * 0.9) }
+  else { c.moveTo(x, y - r * 1.2); c.lineTo(x + r * 1.2, y); c.lineTo(x, y + r * 1.2); c.lineTo(x - r * 1.2, y) }
+  c.fill()
 }
 /** A lit tube: soft halo, body, and a highlight along the top. */
 function tube(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, color: string, glow: number) {
@@ -55,6 +66,7 @@ function drawLane(c: CanvasRenderingContext2D, lane: Lane, line: Line, t: number
   c.beginPath(); c.roundRect(edge, y, w - 2 * edge, h, 14); c.fill()
   c.fillStyle = lane.color
   c.beginPath(); c.roundRect(edge, y, 6, h, 3); c.fill()
+  mark(c, edge + 22, y + h / 2, Math.min(11, h / 4), lane.color)
   c.fillStyle = 'rgba(255,255,255,.055)'
   for (let i = 1; i < 6; i++) c.fillRect(pad, y + (h * i) / 6, w - 2 * pad, 1)
 
@@ -104,16 +116,16 @@ function drawLane(c: CanvasRenderingContext2D, lane: Lane, line: Line, t: number
     const r = bh * (0.42 + Math.min(0.5, Math.sqrt(live.level) * 0.9))
     c.fillStyle = alpha(lane.color, 0.25); c.beginPath(); c.arc(cx, cy, r * 2.1, 0, 7); c.fill()
     c.fillStyle = hit ? WHITE : lane.color; c.beginPath(); c.arc(cx, cy, r, 0, 7); c.fill()
-    if (hit && fx && Math.random() < fx.dt * 34) fx.particles.spark(cx, cy, near.type === 'golden' ? GOLD : lane.color, 2)
+    if (hit && fx && !isCalm() && Math.random() < fx.dt * 34) fx.particles.spark(cx, cy, near.type === 'golden' ? GOLD : lane.color, 2)
   }
 }
 
 function drawText(c: CanvasRenderingContext2D, line: Line | undefined, t: number, y: number, size: number, w: number, color: string, active: boolean) {
   if (!line) return
   const texts = line.map((n, i) => (i ? n.text : n.text.trimStart()).replace(/^~/, ''))
-  c.font = `${size}px ${DISPLAY}`
+  c.font = `800 ${size}px ${DISPLAY}`
   const full = c.measureText(texts.join('')).width
-  if (full > w * 0.92) { size *= (w * 0.92) / full; c.font = `${size}px ${DISPLAY}` }
+  if (full > w * 0.92) { size *= (w * 0.92) / full; c.font = `800 ${size}px ${DISPLAY}` }
   const widths = texts.map(s => c.measureText(s).width)
   const left = (w - widths.reduce((a, b) => a + b, 0)) / 2
   c.lineJoin = 'round'
@@ -125,7 +137,7 @@ function drawText(c: CanvasRenderingContext2D, line: Line | undefined, t: number
   texts.forEach((s, i) => {
     const n = line[i], done = active ? Math.max(0, Math.min(1, (t - n.t) / n.d)) : 0
     // The syllable being sung hops up a little.
-    const lift = done > 0 && done < 1 ? Math.sin(done * Math.PI) * size * 0.07 : 0
+    const lift = !isCalm() && done > 0 && done < 1 ? Math.sin(done * Math.PI) * size * 0.07 : 0
     c.fillStyle = active ? WHITE : 'rgba(255,255,255,.5)'
     c.fillText(s, x, y - lift)
     if (done) {
@@ -152,7 +164,7 @@ export function drawStage(canvas: HTMLCanvasElement, groups: Group[], t: number,
   const gh = H / groups.length
   groups.forEach((g, gi) => {
     const top = gi * gh
-    const size = Math.min(gh * (groups.length > 1 ? 0.2 : 0.17), w / 20)
+    const size = Math.min(gh * (groups.length > 1 ? 0.2 : 0.17), w / 20) * textScale()
     const lanesH = gh - size * 3
     const i = lineAt(g.track, t), line = g.track[i]
     const laneH = lanesH / Math.max(1, g.lanes.length)
@@ -163,7 +175,7 @@ export function drawStage(canvas: HTMLCanvasElement, groups: Group[], t: number,
         const now = turnOf(i, l.names.length), next = turnOf(i + 1, l.names.length)
         const change = now !== next && i < g.track.length - 1
         const s = Math.max(15, Math.min(26, laneH * 0.2)), text = change ? `${l.names[now]} → ${l.names[next]}` : l.names[now]
-        c.font = `${s}px ${DISPLAY}`
+        c.font = `800 ${s}px ${DISPLAY}`
         const tw = c.measureText(text).width
         c.fillStyle = change ? l.color : alpha(INK, 0.8); c.beginPath(); c.roundRect(w * 0.03, y + 6, tw + s, s * 1.5, s * 0.5); c.fill()
         c.fillStyle = change ? INK : l.color; c.fillText(text, w * 0.03 + s / 2, y + 6 + s * 1.1)
@@ -173,7 +185,7 @@ export function drawStage(canvas: HTMLCanvasElement, groups: Group[], t: number,
     const color = g.lanes.length === 1 ? g.lanes[0].color : GOLD
     const hidden = (n: number) => mode === 'memory' && n % 2 === 1
     if (hidden(i)) {
-      c.font = `${size}px ${DISPLAY}`; c.fillStyle = 'rgba(255,255,255,.5)'
+      c.font = `800 ${size}px ${DISPLAY}`; c.fillStyle = 'rgba(255,255,255,.5)'
       const s = '? ? ?'; c.fillText(s, (w - c.measureText(s).width) / 2, ty)
     } else drawText(c, line, t, ty, size, w, color, true)
     if (!hidden(i + 1)) drawText(c, g.track[i + 1], t, ty + size * 1.25, size * 0.6, w, color, false)
@@ -181,7 +193,7 @@ export function drawStage(canvas: HTMLCanvasElement, groups: Group[], t: number,
     const wait = line[0].t - t
     if (wait > 0 && wait < 3 && (i === 0 || line[0].t - (g.track[i - 1].at(-1)!.t + g.track[i - 1].at(-1)!.d) > 3)) {
       const k = Math.ceil(wait), part = k - wait, s = size * (2.2 - part * 0.7)
-      c.font = `${s}px ${DISPLAY}`; c.globalAlpha = Math.min(1, (1 - part) * 2)
+      c.font = `800 ${s}px ${DISPLAY}`; c.globalAlpha = Math.min(1, (1 - part) * 2)
       c.strokeStyle = INK; c.lineWidth = s * 0.14; c.lineJoin = 'round'
       const nx = (w - c.measureText(String(k)).width) / 2, ny = top + lanesH / 2 + s * 0.36
       c.strokeText(String(k), nx, ny); c.fillStyle = color; c.fillText(String(k), nx, ny)

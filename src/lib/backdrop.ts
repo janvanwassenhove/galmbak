@@ -1,3 +1,4 @@
+import { isCalm } from './look'
 /** The light show behind everything. */
 const FRAG = `precision mediump float;
 uniform vec2 r; uniform float t, e; uniform vec3 a, b;
@@ -52,10 +53,11 @@ function run(canvas: HTMLCanvasElement, frag: string, colors: () => [number[], n
   const at = gl.getAttribLocation(program, 'p')
   gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0)
   const u = Object.fromEntries(['r', 't', 'e', 'a', 'b', 'k'].map(k => [k, gl.getUniformLocation(program, k)]))
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
   let raf = 0, last = -99, flow = 20
   const frame = (ms: number) => {
     raf = requestAnimationFrame(frame)
+    // Looked up every time: it can be switched while this runs.
+    const calm = isCalm()
     if (ms - last < (calm ? 1000 : 32)) return
     const dt = Math.min(0.1, (ms - last) / 1000)
     last = ms

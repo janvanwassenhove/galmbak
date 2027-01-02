@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Cover, ModeIcon } from '../Art'
+import { Icon, Mark } from '../ui'
 import { HOUSE, setMood } from '../lib/backdrop'
+import { isCalm } from '../lib/look'
 import { MODES } from '../lib/engine'
 import { tick } from '../lib/fx'
 import { drawModes, micsPerTeam, roundPoints, shuffle, teamScores, type Team } from '../lib/party'
@@ -14,7 +16,7 @@ const TEAM_NAMES = ['De Hese Hanen', 'Valse Noot', 'Douchezangers', 'Kopstem & C
 function Reel({ mode, pool, onStop }: { mode: Mode; pool: Mode[]; onStop(): void }) {
   const [shown, setShown] = useState(pool[0])
   useEffect(() => {
-    if (pool.length < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) { setShown(mode); onStop(); return }
+    if (pool.length < 2 || isCalm()) { setShown(mode); onStop(); return }
     let i = 0, timer = 0
     const turn = () => {
       if (i++ > 16) { setShown(mode); tick(true); setMood('#ffc940', '#ff7ac6', 0.9); onStop(); return }
@@ -85,8 +87,8 @@ export function Party({ songs, settings, onExit }: { songs: Song[]; settings: Se
 
   if (step === 'teams') return (
     <main className="narrow">
-      <div className="head"><h1>Feest</h1></div>
-      <h3>Ploegen</h3>
+      <div className="head"><h1 tabIndex={-1}>Feest</h1><p className="lead">Maak ploegen, trek een opdracht en zing om de punten.</p></div>
+      <h2 className="sub">Ploegen</h2>
       <div className="row">{[2, 3, 4].map(n => <button key={n} aria-pressed={teams.length === n}
         onClick={() => setTeams(Array.from({ length: n }, (_, i) => teams[i] ?? { name: TEAM_NAMES[i], color: COLORS[i], members: [], points: 0 }))}>{n}</button>)}</div>
       <div className="teams">{teams.map((t, i) => (
@@ -95,24 +97,25 @@ export function Party({ songs, settings, onExit }: { songs: Song[]; settings: Se
           <textarea aria-label={`Zangers ${i + 1}`} rows={2} placeholder="Zangers, met komma’s ertussen" value={texts[i]} onChange={e => setTexts(texts.map((x, j) => j === i ? e.target.value : x))} />
         </div>))}</div>
       <p className="hint">{together ? 'Genoeg micro’s: de ploegen zingen tegelijk. Met twee micro’s per ploeg en genoeg zangers zingen er telkens twee, en telt hun gemiddelde.' : 'Minder micro’s dan ploegen: de ploegen zingen hetzelfde nummer na elkaar.'}</p>
-      <h3>Rondes</h3>
+      <h2 className="sub">Rondes</h2>
       <div className="row">{[3, 5, 7, 10].map(n => <button key={n} aria-pressed={rounds === n} onClick={() => setRounds(n)}>{n}</button>)}</div>
-      <h3>Opdrachten in de trommel</h3>
+      <h2 className="sub">Opdrachten in de trommel</h2>
       <div className="modes">{allowed.map(m => (
         <button key={m} aria-pressed={modes.includes(m)} onClick={() => setModes(modes.includes(m) ? modes.filter(x => x !== m) : [...modes, m])}>
           <b><ModeIcon mode={m} />{MODES[m].name}</b><span>{MODES[m].rule}</span></button>))}</div>
       <label className="check"><input type="checkbox" checked={short} onChange={e => setShort(e.target.checked)} /> Korte versies (ruim een minuut per beurt)</label>
       {playable.some(s => s.karaoke) && <label className="check"><input type="checkbox" checked={karaoke} onChange={e => setKaraoke(e.target.checked)} /> Zonder zang, als het nummer een karaokeversie heeft</label>}
-      <div className="row end"><button className="main" disabled={!modes.some(m => allowed.includes(m))} onClick={start}>Start het feest</button></div>
+      <div className="row end"><button className="main big" disabled={!modes.some(m => allowed.includes(m))} onClick={start}><Icon name="party" />Start het feest</button></div>
     </main>)
 
-  const bar = <div className="standings">{teams.map((t, i) => <span key={i} style={{ '--c': t.color } as React.CSSProperties}>{t.name} <b>{t.points.toLocaleString("nl-BE")}</b></span>)}</div>
+  const bar = <div className="standings">{teams.map((t, i) => <span key={i} style={{ '--c': t.color } as React.CSSProperties}><Mark color={t.color} />{t.name} <b>{t.points.toLocaleString("nl-BE")}</b></span>)}</div>
   if (step === 'draw') return (
     <main className="party">{bar}
       <p className="big-round">Ronde {round + 1} van {plan.length}</p>
       <Reel key={round} mode={mode} pool={[...new Set(plan)]} onStop={() => setStopped(round)} />
+      <p className="sr" role="status">{stopped === round ? `Opdracht: ${MODES[mode].name}. ${MODES[mode].rule}` : ''}</p>
       <div className={`after ${stopped === round ? 'in' : ''}`} inert={stopped !== round}>
-      <h3>{teams[picker].name} kiest</h3>
+      <h2 className="sub">{teams[picker].name} kiest</h2>
       <div className="grid three">{choices.map(s => <button className="song" key={s.id} onClick={() => choose(s)}><Cover song={s} /><b>{s.title}</b><span>{s.artist}</span></button>)}</div>
       <button disabled={!jokers[picker] || playable.length <= 3} onClick={() => { setJokers(jokers.map((j, i) => i === picker ? j - 1 : j)); offer([...used, ...choices.map(c => c.id)]) }}>
         {jokers[picker] ? 'Zet joker in: andere nummers' : 'Joker is op'}</button></div>
@@ -121,10 +124,10 @@ export function Party({ songs, settings, onExit }: { songs: Song[]; settings: Se
     return (
       <main className="party">{bar}
         <p className="big-round">{song.title} · {MODES[mode].name}</p>
-        <h1>Neem de micro</h1>
-        <div className="up">{up.map((a, i) => <div key={i} style={{ '--c': a.color } as React.CSSProperties}><b>{a.label}</b>
+        <h1 tabIndex={-1}>Neem de micro</h1>
+        <div className="up">{up.map((a, i) => <div key={i} style={{ '--c': a.color } as React.CSSProperties}><b><Mark color={a.color} />{a.label}</b>
           <span>micro {a.mic + 1}{mode === 'pass' && a.names.length > 1 ? ` · ${a.names.join(', ')}` : ''}</span></div>)}</div>
-        <div className="row center">{!scores.length && <button onClick={() => setStep('draw')}>Ander nummer</button>}<button className="main" onClick={() => setStep('sing')}>Zingen!</button></div>
+        <div className="row center">{!scores.length && <button onClick={() => setStep('draw')}>Ander nummer</button>}<button className="main big" onClick={() => setStep('sing')}><Icon name="mic" />Zingen!</button></div>
       </main>)
   }
   if (step === 'score') return (

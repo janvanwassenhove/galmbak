@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Icon } from './ui'
 
 interface Result { ok: boolean; error?: string; version?: string | null }
 type State = { phase: 'available' | 'ready'; version: string } | { phase: 'downloading'; percent: number }
@@ -28,8 +29,8 @@ export function DesktopButtons() {
     setMsg(!r.ok ? `Updates nakijken lukt niet: ${r.error}` : r.version ? '' : 'Je hebt de nieuwste versie.')
   }
   return <>
-    <button onClick={() => void bridge.openForCasting()} title="Opent mITySing in Chrome, waar je het tabblad kunt casten. Laat dit venster open.">Naar tv</button>
-    <button className="version" onClick={() => void check()} title="Kijk of er een update is">{msg || `Versie ${version}`}</button>
+    <button onClick={() => void bridge.openForCasting()} title="Opent mITySing in Chrome, waar je het tabblad kunt casten. Laat dit venster open."><Icon name="tv" />Naar tv</button>
+    <button className="version" onClick={() => void check()} title="Kijk of er een update is"><span role="status">{msg || `Versie ${version}`}</span></button>
   </>
 }
 
