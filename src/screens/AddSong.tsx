@@ -29,7 +29,7 @@ async function importFiles(files: File[]): Promise<{ songs: Song[]; failed: stri
 export function AddSong({ onSaved, onImported, onBack }: { onSaved(s: Song, needsTiming: boolean): void; onImported(): void; onBack(): void }) {
   const [link, setLink] = useState(''), [artist, setArtist] = useState(''), [title, setTitle] = useState('')
   const [text, setText] = useState(''), [hits, setHits] = useState<LyricHit[] | null>(null)
-  const [busy, setBusy] = useState(false), [msg, setMsg] = useState('')
+  const [busy, setBusy] = useState(false), [msg, setMsg] = useState(''), [imported, setImported] = useState('')
   const [file, setFile] = useState<File | null>(null), [length, setLength] = useState(0), [check, setCheck] = useState('')
   const preview = useRef<HTMLDivElement>(null)
   const id = youtubeId(link)
@@ -98,7 +98,7 @@ export function AddSong({ onSaved, onImported, onBack }: { onSaved(s: Song, need
     setBusy(true)
     const { songs, failed } = await importFiles([...list])
     setBusy(false)
-    setMsg(`${songs.length} nummer${songs.length === 1 ? '' : 's'} toegevoegd.${failed.length ? ` Mislukt: ${failed.join('; ')}` : ''}`)
+    setImported(`${songs.length} nummer${songs.length === 1 ? '' : 's'} toegevoegd.${failed.length ? ` Mislukt: ${failed.join('; ')}` : ''}`)
     if (songs.length) onImported()
   }
 
@@ -149,6 +149,7 @@ export function AddSong({ onSaved, onImported, onBack }: { onSaved(s: Song, need
           <label className="button">Kies map<input hidden type="file" {...{ webkitdirectory: '' }} onChange={e => void take(e.target.files)} /></label>
           <label className="button">Kies losse bestanden<input hidden data-testid="files" type="file" multiple accept=".txt,audio/*,video/*" onChange={e => void take(e.target.files)} /></label>
         </div>
+        {imported && <p className="hint" role="status">{imported}</p>}
       </section>
     </main>
   )
