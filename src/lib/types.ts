@@ -45,7 +45,7 @@ export interface Song {
 
 export interface Player { name: string; color: string; mic: number }
 
-export type Mode = 'classic' | 'blind' | 'memory' | 'pass' | 'race' | 'coop'
+export type Mode = 'classic' | 'blind' | 'memory' | 'pass' | 'race' | 'coop' | 'mix'
 
 export const COLORS = ['#ff5d3b', '#3fd0ff', '#ffc940', '#ff7ac6']
 /** Beside the colour, in the same order. */

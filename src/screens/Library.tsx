@@ -5,6 +5,7 @@ import { needsSync } from '../lib/learn'
 import { hasSung, highScores, MAX_MICS, type Settings } from '../lib/store'
 import { COLORS, type Mode, type Song } from '../lib/types'
 import { Dialog, Icon, Mark } from '../ui'
+import { Crate } from './Crate'
 import type { Act } from './Stage'
 
 const noTones = (s: Song) => s.tracks.flat(2).every(n => n.pitch === null)
@@ -28,17 +29,21 @@ const SORTS: Record<string, [string, (a: Song, b: Song) => number]> = {
 
 interface Props {
   songs: Song[]; settings: Settings; onSettings(s: Settings): void; onSing(song: Song, acts: Act[], mode: Mode, short: boolean, karaoke: boolean): void
-  onEdit(s: Song, tab?: string): void; onAdd(): void; onMics(): void; onParty(): void; onPrepare(s: Song[]): void
+  onEdit(s: Song, tab?: string): void; onAdd(): void; onMics(): void; onParty(): void; onPrepare(s: Song[]): void; onRemove(s: Song[]): Promise<void>
 }
 
-export function Library({ songs, settings, onSettings, onSing, onEdit, onAdd, onMics, onParty, onPrepare }: Props) {
+export function Library({ songs, settings, onSettings, onSing, onEdit, onAdd, onMics, onParty, onPrepare, onRemove }: Props) {
   const [q, setQ] = useState(''), [pick, setPick] = useState<Song | null>(null), [hotId, setHot] = useState('')
   const [filter, setFilter] = useState('all'), [sort, setSort] = useState('artist')
+  const [chosen, setChosen] = useState<string[] | null>(null), [asking, setAsking] = useState(false)
   const grid = useRef<HTMLUListElement>(null), hover = useRef(0)
   const shown = useMemo(() => songs.filter(s => `${s.artist} ${s.title}`.toLowerCase().includes(q.trim().toLowerCase()) && FILTERS.find(f => f[0] === filter)![2](s)).sort(SORTS[sort][1]), [songs, q, filter, sort])
   const ready = shown.filter(s => s.source)
   const hot = shown.find(s => s.id === hotId) ?? shown[0]
   const record = hot && highScores(hot.id)[0]
+  const crate = shown.length >= 4
+  const mark = (id: string) => setChosen(c => c && (c.includes(id) ? c.filter(x => x !== id) : [...c, id]))
+  const gone = songs.filter(s => chosen?.includes(s.id))
   const open = (s: Song) => s.source ? setPick(s) : onEdit(s)
   const arrows = (e: React.KeyboardEvent) => {
     const all = [...grid.current!.querySelectorAll<HTMLElement>('.song')], i = all.indexOf(document.activeElement as HTMLElement)
@@ -56,7 +61,14 @@ export function Library({ songs, settings, onSettings, onSing, onEdit, onAdd, on
   const todo = steps.filter(s => !s[0]).length
   return (
     <main className="home">
-      {hot && <section className="hero" aria-label={`Uitgelicht: ${hot.title}`}>
+      {hot && crate && <section className="crate-hero" aria-label="Platenbak">
+        <h1 tabIndex={-1}>Wat zingen we?</h1>
+        <Crate songs={shown} at={shown.indexOf(hot)} onAt={i => setHot(shown[i].id)} onPlay={open} />
+        <div className="now"><h2 aria-live="polite">{hot.title}</h2><p className="artist">{hot.artist}</p>
+          <p className="tags">{tags(hot).map(t => <span key={t}>{t}</span>)}{record && <span className="best"><Icon name="trophy" />{record.score} door {record.name}</span>}</p>
+          <div className="row center"><button className="main big" onClick={() => open(hot)}><Icon name="play" />{hot.source ? 'Zing dit' : 'Koppel een video'}</button>
+            <button className="big" onClick={() => onEdit(hot)}><Icon name="edit" />Bewerk</button></div></div></section>}
+      {hot && !crate && <section className="hero" aria-label={`Uitgelicht: ${hot.title}`}>
         <div className="hero-art" key={hot.id}><Cover song={hot} big /></div>
         <div className="hero-text">
           <h1 tabIndex={-1}>Wat zingen we?</h1>
@@ -88,20 +100,29 @@ export function Library({ songs, settings, onSettings, onSing, onEdit, onAdd, on
           <h2 id="all-title">Jouw nummers</h2>
           <div className="search"><Icon name="search" /><input type="search" placeholder="Titel of artiest" aria-label="Zoek een nummer" value={q} onChange={e => setQ(e.target.value)} /></div>
           <label className="inline">Sorteer op<select value={sort} onChange={e => setSort(e.target.value)}>{Object.entries(SORTS).map(([k, [n]]) => <option key={k} value={k}>{n}</option>)}</select></label>
+          <button aria-pressed={!!chosen} onClick={() => setChosen(chosen ? null : [])}>{chosen ? 'Klaar' : 'Kies om te verwijderen'}</button>
         </div>
+        {chosen && <div className="notice"><span role="status">{chosen.length ? `${chosen.length} gekozen` : 'Klik op de nummers die weg mogen.'}</span>
+          <button onClick={() => setChosen(chosen.length === shown.length ? [] : shown.map(s => s.id))}>{chosen.length === shown.length ? 'Kies niets' : 'Kies alles'}</button>
+          <button className="danger" disabled={!chosen.length} onClick={() => setAsking(true)}>Verwijder {chosen.length || ''}</button></div>}
         <div className="chips" role="group" aria-label="Filter">{FILTERS.filter(f => f[0] === 'all' || f[0] === filter || songs.some(f[2])).map(([id, name, f]) =>
           <button key={id} aria-pressed={filter === id} onClick={() => setFilter(id)}>{name} <small>{songs.filter(f).length}</small></button>)}</div>
         <p className="sr" role="status">{q ? `${shown.length} nummers gevonden` : ''}</p>
         <ul className="grid" ref={grid} onKeyDown={arrows}>
           {shown.map(s => <li key={s.id}>
-            <button className="song" aria-current={s === hot || undefined} onFocus={() => setHot(s.id)}
-              onMouseEnter={() => { clearTimeout(hover.current); hover.current = window.setTimeout(() => setHot(s.id), 180) }} onMouseLeave={() => clearTimeout(hover.current)} onClick={() => open(s)}>
-              <span className="art"><Cover song={s} /><span className="go"><Icon name={s.source ? 'play' : 'edit'} /></span></span>
+            <button className={`song ${chosen?.includes(s.id) ? 'chosen' : ''}`} aria-current={s === hot || undefined} aria-pressed={chosen ? chosen.includes(s.id) : undefined} onFocus={() => { if (!chosen) setHot(s.id) }}
+              onMouseEnter={() => { clearTimeout(hover.current); if (!crate && !chosen) hover.current = window.setTimeout(() => setHot(s.id), 180) }} onMouseLeave={() => clearTimeout(hover.current)} onClick={() => chosen ? mark(s.id) : open(s)}>
+              <span className="art"><Cover song={s} /><span className="go"><Icon name={chosen ? 'check' : s.source ? 'play' : 'edit'} /></span></span>
               <b>{s.title}</b><span>{s.artist}</span><span className="tags">{tags(s).map(t => <span key={t}>{t}</span>)}</span>
             </button></li>)}
         </ul>
         {!shown.length && <div className="empty"><p>{q ? `Niets gevonden voor “${q}”.` : 'Hier staat nog niets.'}</p><button className="main" onClick={onAdd}><Icon name="plus" />Nummers toevoegen</button></div>}
       </section>
+      {asking && <Dialog alert label="Nummers verwijderen" onClose={() => setAsking(false)}>
+        <h2>{gone.length === 1 ? `“${gone[0].title}” verwijderen?` : `${gone.length} nummers verwijderen?`}</h2>
+        <p>Ook de melodie, de gelijkgezette tekst en een bewaard bestand gaan weg. Dit kan niet ongedaan gemaakt worden.</p>
+        <div className="row end"><button data-first onClick={() => setAsking(false)}>Annuleer</button>
+          <button className="danger" onClick={() => { setAsking(false); setChosen(null); void onRemove(gone) }}>Verwijder</button></div></Dialog>}
       {pick && <Setup song={pick} settings={settings} onSettings={onSettings} onClose={() => setPick(null)} onEdit={tab => onEdit(pick, tab)} onMics={onMics}
         onGo={(a, m, s, k) => onSing(pick, a, m, s, k)} />}
     </main>
@@ -119,7 +140,7 @@ function Setup({ song, settings, onSettings, onClose, onEdit, onMics, onGo }: {
   // Taking someone's mic hands them yours, so nobody ends up sharing one.
   const hold = (player: number, mic: number) => setHeld(h => h.map((m, i) => i === player ? mic : m === mic ? h[player] : m))
   const scores = highScores(song.id)
-  const modes = (Object.keys(MODES) as Mode[]).filter(m => m !== 'pass' && (count > 1 || (m !== 'coop' && m !== 'race')))
+  const modes = (Object.keys(MODES) as Mode[]).filter(m => m !== 'pass' && m !== 'mix' && (count > 1 || (m !== 'coop' && m !== 'race')))
   const active = modes.includes(mode) ? mode : 'classic'
   const go = () => onGo(Array.from({ length: count }, (_, i) => {
     const name = settings.names[i].trim() || `Speler ${i + 1}`

@@ -116,5 +116,6 @@ export const MODES: Record<Mode, { name: string; rule: string; party: boolean }>
   memory: { name: 'Zwart gat', rule: 'Om de andere regel verdwijnt de tekst.', party: true },
   pass: { name: 'Geef door', rule: 'De micro wisselt van hand om de vier regels.', party: true },
   race: { name: 'Race', rule: `Wie eerst ${RACE_TARGET} punten heeft, wint meteen.`, party: true },
+  mix: { name: 'Nummermix', rule: 'Vier nummers na elkaar, van elk een halve minuut.', party: true },
   coop: { name: 'Samen', rule: 'Punten tellen alleen als iedereen tegelijk juist zit.', party: false },
 }

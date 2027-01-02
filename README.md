@@ -66,6 +66,15 @@ Met de hand kan ook. Druk tijdens het zingen op **T** en daarna op spatie zodra
 je het eerste woord van de getoonde regel hoort. Alles schuift mee en wordt bewaard. Loopt hij pas later uit elkaar, kies dan **Bewerk** → **Tekst en melodie** →
 **Zet per regel gelijk**.
 
+## Feest
+
+Ploegen, rondes en een trommel met opdrachten. Bij **Nummermix** zing je vier nummers na elkaar, van elk ongeveer een halve minuut; de score is het gemiddelde.
+
+## Nummers beheren
+
+Vanaf vier nummers staat er een platenbak op het startscherm: blader met de pijltjes, door te slepen of met de knoppen. Met **Kies om te verwijderen** gooi je
+er één of meer tegelijk weg, ook de ingebouwde voorbeelden.
+
 ## Toetsen
 
 Esc of spatie: pauzemenu. T: tekst gelijkzetten. S: intro overslaan. ← →: tekst vroeger of later. De hele app werkt met alleen het toetsenbord.

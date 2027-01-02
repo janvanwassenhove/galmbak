@@ -122,3 +122,19 @@ main.stage, .stage { position: fixed; inset: 0; max-width: none; margin: 0; padd
 .calm *, .calm ::after { animation: none !important; transition: none !important } .calm .title-card h2, .calm .title-card p { opacity: 1 }
 .sync { position: fixed; z-index: 3; left: 50%; bottom: 3vh; translate: -50% 0; width: min(94vw, 60rem); background: var(--solid); border: 3px solid var(--gold); border-radius: 28px; padding: 1.2rem 1.8rem; text-align: center; box-shadow: 0 30px 100px rgba(0, 0, 0, .8) } .sync-line { font: 800 clamp(1.5rem, 3vw, 3rem)/1.2 'Lexend Variable' } .help { margin: 0; padding-left: 1.2rem } .help li { margin: .5rem 0 }
 .thumb .cover { border-radius: 10px } progress { width: 100%; height: .6rem; accent-color: var(--gold); margin-top: .4rem; display: block }
+
+/* The crate */
+.crate-hero { text-align: center; margin-bottom: 1.8rem } .crate-hero h1 { font: 600 1.05rem 'Lexend Variable', sans-serif; letter-spacing: 0; color: var(--gold); margin-bottom: .4rem }
+.crate { --w: clamp(11rem, 23vw, 21rem); position: relative; height: calc(var(--w) * 1.16); touch-action: pan-y; user-select: none; cursor: grab } .crate:active { cursor: grabbing }
+.records { position: absolute; inset: 0; perspective: 1100px; overflow: hidden; transform-style: preserve-3d }
+.record-sleeve, .record-sleeve:hover:not(:disabled) { position: absolute; left: 50%; top: 6%; width: var(--w); height: var(--w); margin-left: calc(var(--w) / -2); padding: 0; border: 0; border-radius: 10px; background: none; overflow: visible; transform-style: preserve-3d; display: block;
+  transform: translateX(calc(var(--d) * var(--w) * .36 + clamp(-1, var(--d), 1) * var(--w) * .42)) translateZ(calc(var(--a) * -90px)) rotateY(calc(clamp(-1, var(--d), 1) * -58deg)); filter: brightness(calc(1 - var(--a) * .12)); transition: transform .38s cubic-bezier(.2, .8, .3, 1), filter .38s }
+.record-sleeve > .cover { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; border-radius: 10px; box-shadow: 0 18px 50px rgba(0, 0, 0, .6), inset 0 0 0 1px rgba(255, 255, 255, .2) } .record-sleeve.front { transform: translateX(calc(var(--w) * -.14)) } .record-sleeve:focus-visible > .cover { outline: 4px solid var(--gold); outline-offset: 4px }
+.disc { position: absolute; inset: 3%; border-radius: 50%; background: repeating-radial-gradient(circle, #15151c 0 2px, #24242f 3px 4px); box-shadow: 0 8px 30px rgba(0, 0, 0, .6); display: grid; place-items: center; opacity: 0; transition: translate .45s .12s, opacity .2s } .disc .cover { width: 36%; height: 36%; aspect-ratio: 1; border-radius: 50%; box-shadow: 0 0 0 3px #0c0c12 }
+.front .disc { opacity: 1; translate: 40% 0; animation: spin 5s linear infinite } @keyframes spin { to { rotate: 360deg } }
+.flick { position: absolute; top: 50%; translate: 0 -50%; z-index: 30; width: 3.4rem; height: 3.4rem; padding: 0; background: rgba(8, 10, 28, .8) } .flick.prev { left: 0 } .flick.next { right: 0 } .flick.next .icon { rotate: 180deg }
+.now h2 { font-size: clamp(1.7rem, 3.2vw, 3rem); letter-spacing: -.035em; overflow-wrap: anywhere } .now .artist { color: #e4e7fb; font-size: 1.15rem; margin: .2rem 0 } .now .tags { justify-content: center } .best { color: var(--gold) !important; display: inline-flex; gap: .3rem; align-items: center }
+.song.chosen .art { box-shadow: 0 0 0 5px var(--coral) } .song.chosen .go { opacity: 1; transform: none; background: var(--coral); color: #240800 } li.song { cursor: default }
+.caption { position: fixed; z-index: 2; top: 3vh; left: 50%; translate: -50% 0; margin: 0; background: #fff; color: var(--ink); font: 700 1.5vw var(--display); border-radius: 999px; padding: .5em 1.3em; animation: credits 5s forwards } .calm .caption { opacity: 1 }
+.song[aria-pressed=true], .song[aria-pressed=true]:hover { background: none; color: #fff } .after > .row { margin-top: 1rem }
+.mix-go { margin: .8rem .8rem 0 0 }

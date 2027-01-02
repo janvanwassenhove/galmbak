@@ -5,6 +5,7 @@ import { forgetLearnt, offsetFrom, retimeLines } from '../src/lib/sync'
 import { alike, bestFirst, parseTitleLine, pickLyrics } from '../src/lib/auto'
 import { findShift, roomFor, type Grid } from '../src/lib/align'
 import { albumLength } from '../src/lib/learn'
+import { cutTo, mixFrom, pieceOf } from '../src/lib/mix'
 import { demoSongs } from '../src/lib/demo'
 import { fitOf, parseLrc, rankLyrics, splitVideoTitle, syllables } from '../src/lib/lyrics'
 import { SmoothClock } from '../src/lib/media'
@@ -220,4 +221,14 @@ test('lays the text on the singing, also when the clip has an extra scene', () =
   expect(scene.parts).toBe(2)
   expect(Math.abs(scene.shifts[3] - 2)).toBeLessThan(0.15)
   expect(Math.abs(scene.shifts[12] - 11)).toBeLessThan(0.15)
+})
+
+test('a mix takes whole lines of about half a minute, and songs in sync first', () => {
+  const track = parseLrc(uneven.map(t => `[${String(Math.floor(t / 60)).padStart(2, '0')}:${(t % 60).toFixed(2).padStart(5, '0')}]zo gaat deze regel nu`).join('\n')), song = { ...demoSongs[0], id: 'a', tracks: [track] }
+  for (let r = 0; r < 1; r += 0.1) {
+    const p = pieceOf(song, 28, () => r), cut = cutTo(track, p), secs = cut.at(-1)![0].t - cut[0][0].t
+    expect(cut.length).toBeGreaterThan(2)
+    expect(secs).toBeGreaterThan(14); expect(secs).toBeLessThan(28)
+  }
+  expect(mixFrom([{ ...song, id: 'b', check: 'x' }, song, { ...song, id: 'c' }], 2, s => s).map(p => p.song.id)).toEqual(['a', 'c'])
 })

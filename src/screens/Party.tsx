@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Cover, ModeIcon } from '../Art'
 import { Icon, Mark } from '../ui'
 import { HOUSE, setMood } from '../lib/backdrop'
 import { isCalm } from '../lib/look'
 import { MODES } from '../lib/engine'
+import { mixFrom, type Piece } from '../lib/mix'
 import { tick } from '../lib/fx'
 import { drawModes, micsPerTeam, roundPoints, shuffle, teamScores, type Team } from '../lib/party'
 import type { Settings } from '../lib/store'
@@ -29,6 +30,17 @@ function Reel({ mode, pool, onStop }: { mode: Mode; pool: Mode[]; onStop(): void
   return <div className="ticket" key={shown}><ModeIcon mode={shown} /><h1>{MODES[shown].name}</h1><p>{MODES[shown].rule}</p></div>
 }
 
+/** One turn of a mix: the pieces one after the other, and their average as the score. */
+function MixTurn({ pieces, onDone, ...stage }: { pieces: Piece[] } & Omit<React.ComponentProps<typeof Stage>, 'song' | 'piece' | 'caption'>) {
+  const [at, setAt] = useState(0), got = useRef<number[][]>([])
+  const p = pieces[at]
+  return <Stage key={at} {...stage} song={p.song} piece={p} caption={`${at + 1} van ${pieces.length}: ${p.song.title}`} onDone={s => {
+    got.current.push(s)
+    if (at + 1 < pieces.length) setAt(at + 1)
+    else onDone(s.map((_, i) => Math.round(got.current.reduce((t, g) => t + g[i], 0) / got.current.length)))
+  }} />
+}
+
 type Step = 'teams' | 'draw' | 'ready' | 'sing' | 'score' | 'end'
 
 export function Party({ songs, settings, onExit }: { songs: Song[]; settings: Settings; onExit(): void }) {
@@ -37,20 +49,22 @@ export function Party({ songs, settings, onExit }: { songs: Song[]; settings: Se
   const [teams, setTeams] = useState<Team[]>(() => [0, 1].map(i => ({ name: TEAM_NAMES[i], color: COLORS[i], members: [], points: 0 })))
   const [texts, setTexts] = useState(['', '', '', ''])
   const [rounds, setRounds] = useState(5), [short, setShort] = useState(true), [karaoke, setKaraoke] = useState(false)
-  const [modes, setModes] = useState<Mode[]>(['classic', 'blind', 'memory', 'pass', 'race'])
+  const [modes, setModes] = useState<Mode[]>(['classic', 'blind', 'memory', 'pass', 'race', 'mix'])
   const [plan, setPlan] = useState<Mode[]>([]), [round, setRound] = useState(0)
   const [choices, setChoices] = useState<Song[]>([]), [used, setUsed] = useState<string[]>([]), [jokers, setJokers] = useState<number[]>([])
   const [song, setSong] = useState<Song | null>(null), [scores, setScores] = useState<number[]>([])
 
   const together = settings.mics.length >= teams.length
   // A race needs everyone on stage at once.
-  const allowed = (Object.keys(MODES) as Mode[]).filter(m => MODES[m].party && (together || m !== 'race'))
+  const allowed = (Object.keys(MODES) as Mode[]).filter(m => MODES[m].party && (together || m !== 'race') && (m !== 'mix' || playable.length >= 3))
   const mode = plan[round]
   const [stopped, setStopped] = useState(-1)
   useEffect(() => { if (step === 'draw' || step === 'teams') setMood(...HOUSE) }, [step, round])
   const picker = round % teams.length
 
+  const [mix, setMix] = useState<Piece[]>([])
   const offer = (seen: string[]) => {
+    setMix(mixFrom(playable, 4, shuffle))
     const fresh = playable.filter(s => !seen.includes(s.id))
     setChoices(shuffle(fresh.length >= Math.min(3, playable.length) ? fresh : playable).slice(0, 3))
   }
@@ -82,6 +96,7 @@ export function Party({ songs, settings, onExit }: { songs: Song[]; settings: Se
   const next = () => { if (round + 1 >= plan.length) return setStep('end'); setRound(round + 1); offer(used); setStep('draw') }
 
   if (!playable.length) return <main className="narrow"><h1>Feest</h1><p>Voeg eerst een nummer met video toe.</p></main>
+  if (step === 'sing' && mode === 'mix') return <MixTurn key={`${round}-${scores.length}`} pieces={mix} karaoke={karaoke} mode={mode} short={false} settings={settings} acts={up} onDone={finished} onQuit={() => setStep('ready')} />
   if (step === 'sing' && song) return <Stage key={`${round}-${scores.length}`} song={song} karaoke={karaoke} mode={mode} short={short} settings={settings}
     acts={up} onDone={finished} onQuit={() => setStep('ready')} />
 
@@ -115,15 +130,21 @@ export function Party({ songs, settings, onExit }: { songs: Song[]; settings: Se
       <Reel key={round} mode={mode} pool={[...new Set(plan)]} onStop={() => setStopped(round)} />
       <p className="sr" role="status">{stopped === round ? `Opdracht: ${MODES[mode].name}. ${MODES[mode].rule}` : ''}</p>
       <div className={`after ${stopped === round ? 'in' : ''}`} inert={stopped !== round}>
+      {mode === 'mix' ? <>
+        <h2 className="sub">Deze vier komen eraan</h2>
+        <ul className="grid three">{mix.map(p => <li key={p.song.id} className="song"><Cover song={p.song} /><b>{p.song.title}</b><span>{p.song.artist}</span></li>)}</ul>
+        <button className="main big mix-go" onClick={() => { setSong(mix[0].song); setScores([]); setStep('ready') }}><Icon name="mic" />Zing deze mix</button>
+      </> : <>
       <h2 className="sub">{teams[picker].name} kiest</h2>
       <div className="grid three">{choices.map(s => <button className="song" key={s.id} onClick={() => choose(s)}><Cover song={s} /><b>{s.title}</b><span>{s.artist}</span></button>)}</div>
+      </>}
       <button disabled={!jokers[picker] || playable.length <= 3} onClick={() => { setJokers(jokers.map((j, i) => i === picker ? j - 1 : j)); offer([...used, ...choices.map(c => c.id)]) }}>
         {jokers[picker] ? 'Zet joker in: andere nummers' : 'Joker is op'}</button></div>
     </main>)
   if (step === 'ready' && song) {
     return (
       <main className="party">{bar}
-        <p className="big-round">{song.title} · {MODES[mode].name}</p>
+        <p className="big-round">{mode === 'mix' ? `${mix.length} nummers` : song.title} · {MODES[mode].name}</p>
         <h1 tabIndex={-1}>Neem de micro</h1>
         <div className="up">{up.map((a, i) => <div key={i} style={{ '--c': a.color } as React.CSSProperties}><b><Mark color={a.color} />{a.label}</b>
           <span>micro {a.mic + 1}{mode === 'pass' && a.names.length > 1 ? ` · ${a.names.join(', ')}` : ''}</span></div>)}</div>

@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { HOUSE, setMood, startBackdrop } from './lib/backdrop'
-import { addHighScores, loadSettings, loadSongs, saveSettings, type Settings } from './lib/store'
+import { addHighScores, deleteSong, loadSettings, loadSongs, saveSettings, type Settings } from './lib/store'
 import { MAX_SCORE, RACE_TARGET } from './lib/engine'
 import type { Mode, Song } from './lib/types'
 import { DesktopButtons, UpdateBanner } from './Desktop'
@@ -41,6 +41,13 @@ function Screens() {
     if (first.current) { first.current = false; return }
     scrollTo(0, 0); document.querySelector<HTMLElement>('main h1')?.focus({ preventScroll: true })
   }, [view.at])
+  const shown = useMemo(() => songs.filter(s => !settings.hidden.includes(s.id)), [songs, settings.hidden])
+  const remove = async (gone: Song[]) => {
+    const builtIn = gone.filter(s => !s.addedAt).map(s => s.id)
+    if (builtIn.length) change({ ...settings, hidden: [...settings.hidden, ...builtIn] })
+    try { for (const s of gone) if (s.addedAt) await deleteSong(s.id) } catch (e) { setFailed((e as Error).message) }
+    await refresh()
+  }
   const change = (s: Settings) => { setSettings(s); saveSettings(s) }
   const home = () => { void refresh(); setView({ at: 'songs' }) }
   const full = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()
@@ -65,9 +72,9 @@ function Screens() {
       <UpdateBanner />
       <div id="inhoud" tabIndex={-1}>
       {failed && <p className="hint warn" role="alert">{failed}</p>}
-      {view.at === 'songs' && <Library songs={songs} settings={settings} onSettings={change} onAdd={() => setView({ at: 'add' })} onMics={() => setView({ at: 'settings' })} onParty={() => setView({ at: 'party' })} onPrepare={songs => setView({ at: 'prepare', songs })}
+      {view.at === 'songs' && <Library onRemove={remove} songs={shown} settings={settings} onSettings={change} onAdd={() => setView({ at: 'add' })} onMics={() => setView({ at: 'settings' })} onParty={() => setView({ at: 'party' })} onPrepare={songs => setView({ at: 'prepare', songs })}
         onEdit={(song, tab) => setView({ at: 'edit', song, tap: false, tab })} onSing={(song, acts, mode, short, karaoke) => setView({ at: 'sing', gig: { song, acts, mode, short, karaoke } })} />}
-      {view.at === 'party' && <Party songs={songs} settings={settings} onExit={home} />}
+      {view.at === 'party' && <Party songs={shown} settings={settings} onExit={home} />}
       {view.at === 'settings' && <Preferences settings={settings} onSettings={change} />}
       {view.at === 'add' && <AddSong onPrepare={() => void loadSongs().then(all => { setSongs(all); setView({ at: 'prepare', songs: all.filter(needsSync) }) })} onBack={home} onImported={() => void refresh()} onSaved={(song, tap) => setView({ at: 'edit', song, tap })} />}
       {view.at === 'prepare' && <Prepare songs={view.songs} onBack={home} onSaved={song => setSongs(all => all.map(s => s.id === song.id ? song : s))} onOpen={song => setView({ at: 'edit', song, tap: false, tab: 'text' })} />}
