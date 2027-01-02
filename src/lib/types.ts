@@ -30,6 +30,8 @@ export interface Song {
   animated?: boolean
   /** Index in SCENES; the song's name picks one until somebody does. */
   scene?: number
+  /** Why the automatic match needs a human eye. Gone once somebody approved it. */
+  check?: string
   addedAt: number
 }
 

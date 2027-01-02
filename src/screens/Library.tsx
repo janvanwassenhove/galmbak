@@ -7,6 +7,7 @@ import type { Act } from './Stage'
 
 const tags = (s: Song) => [
   !s.source && 'geen video',
+  s.check && 'nakijken',
   s.tracks.length > 1 && 'duet',
   s.tracks.flat(2).every(n => n.pitch === null) && 'alleen ritme',
 ].filter(Boolean) as string[]

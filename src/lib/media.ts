@@ -85,6 +85,30 @@ async function youtube(host: HTMLElement, videoId: string, onError: (m: string) 
   }
 }
 
+/** The videos in a public or unlisted list, as the player itself reports them (200 at most). */
+export async function playlistVideos(host: HTMLElement, list: string): Promise<string[]> {
+  const YT = await youtubeApi()
+  const el = document.createElement('div')
+  host.replaceChildren(el)
+  const failed = 'Deze afspeellijst is leeg, privé of bestaat niet. Zet haar op openbaar of verborgen.'
+  let player: any
+  try {
+    return await new Promise((ok, no) => {
+      const read = (left: number) => {
+        const ids: string[] = player.getPlaylist?.() ?? []
+        if (ids.length) ok(ids)
+        else if (left) setTimeout(read, 300, left - 1)
+        else no(new Error(failed))
+      }
+      player = new YT.Player(el, {
+        width: '100%', height: '100%', playerVars: { listType: 'playlist', list, origin: location.origin },
+        events: { onReady: () => read(30), onError: () => {} },
+      })
+      setTimeout(() => no(new Error(failed)), 20000)
+    })
+  } finally { player?.destroy?.() }
+}
+
 function file(host: HTMLElement, id: string, blob: Blob | undefined, isVideo: boolean, onError: (m: string) => void): Media {
   const el = document.createElement(isVideo ? 'video' : 'audio')
   const url = blob ? URL.createObjectURL(blob) : mediaUrl(id)

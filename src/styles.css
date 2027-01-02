@@ -97,3 +97,9 @@ main { padding: 1.6rem 2rem 3rem; max-width: 1500px; margin: auto } main.narrow 
 .preview { display: grid; grid-template-columns: 356px 1fr; gap: 1rem; align-items: center; margin: 1rem 0 } .preview .host { aspect-ratio: 16/9; border-radius: 12px; overflow: hidden; background: #000 } .preview.sound { grid-template-columns: 1fr } .preview.sound .host { display: none } .hits .fits { color: #7be8a4 }
 @media (max-width: 860px) { .preview { grid-template-columns: 1fr } }
 .screen.youtube.animated .title-card { place-content: start; text-align: left; padding: 1.6vw }
+details { background: var(--panel); border: 2px solid var(--line); border-radius: 18px; padding: .8rem 1.3rem; margin: 1.2rem 0 } summary { cursor: pointer; font-weight: 600 }
+.auto-run { display: grid; grid-template-columns: 356px 1fr; gap: 1rem; align-items: center; margin: 1rem 0 } .auto-run .host { aspect-ratio: 16/9; border-radius: 12px; overflow: hidden; background: #000 } .auto-run.idle { display: none }
+.auto-list { list-style: none; padding: 0; margin: 1rem 0; display: grid; gap: .5rem } .auto-list li { display: grid; grid-template-columns: 7rem 1fr auto; gap: 1rem; align-items: center; background: var(--panel); border-radius: 12px; border-left: 6px solid var(--line); padding: .5rem 1rem; min-height: 3.6rem } .auto-list .sure { border-color: #7be8a4 } .auto-list .check { border-color: var(--gold) } .auto-list .failed { border-color: var(--coral) }
+.auto-list .state { font-weight: 600; font-size: .9rem } .auto-list small { display: block; color: var(--soft) } .auto-list b { overflow-wrap: anywhere }
+@media (max-width: 860px) { .auto-run { grid-template-columns: 1fr } .auto-list li { grid-template-columns: 1fr } }
+a { color: #8fdcff } .auto-list .row { margin: 0 }

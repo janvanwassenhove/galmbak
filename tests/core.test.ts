@@ -1,12 +1,14 @@
 import { expect, test } from 'vitest'
 import { MAX_SCORE, Singer, turnOf } from '../src/lib/engine'
+import { isoSeconds } from '../src/lib/youtubeSearch'
+import { alike, parseTitleLine, pickLyrics } from '../src/lib/auto'
 import { demoSongs } from '../src/lib/demo'
 import { fitOf, parseLrc, rankLyrics, splitVideoTitle, syllables } from '../src/lib/lyrics'
 import { SmoothClock } from '../src/lib/media'
 import { suggestMics } from '../src/lib/mics'
 import { drawModes, micsPerTeam, roundPoints, teamScores } from '../src/lib/party'
 import { detectPitch } from '../src/lib/pitch'
-import { parseUltrastar, toUltrastar, youtubeId } from '../src/lib/ultrastar'
+import { parseUltrastar, playlistId, toUltrastar, youtubeId } from '../src/lib/ultrastar'
 
 const TXT = `#TITLE:Test
 #ARTIST:Iemand
@@ -124,4 +126,29 @@ test('prefers timed lyrics of the same length as the recording', () => {
   expect(rankLyrics([plain, live, album], 212).map(h => h.id)).toEqual([2, 1, 3])
   expect(fitOf(album, 212)).toBe('past bij je nummer')
   expect(fitOf(live, 212)).toBe('jouw versie is 88 s korter')
+})
+
+test('matches by itself only when it is sure', () => {
+  const hit = (id: number, artistName: string, trackName: string, duration: number, syncedLyrics: string | null = 'x') => ({ id, artistName, trackName, duration, syncedLyrics })
+  const want = { artist: 'Stromae', title: 'Papaoutai', length: 232 }
+  expect(pickLyrics([hit(1, 'Pentatonix', 'Papaoutai', 232), hit(2, 'Stromae', 'Papaoutai', 231)], want)).toMatchObject({ hit: { id: 2 }, sure: true })
+  expect(pickLyrics([hit(1, 'Stromae', 'Papaoutai', 200)], want)).toMatchObject({ sure: false })
+  expect(pickLyrics([hit(1, 'Pentatonix', 'Papaoutai', 232)], want)).toBeNull()
+  expect(pickLyrics([hit(1, 'Stromae', 'Papaoutai', 232, null)], want)).toBeNull()
+  // Without an artist a title alone is never proof.
+  expect(pickLyrics([hit(1, 'X', 'Hello', 100)], { artist: '', title: 'Hello', length: 100 })).toMatchObject({ sure: false })
+  expect(alike('Beyoncé feat. Jay-Z', 'BEYONCE')).toBe(1)
+  expect(alike("Don’t Stop", "Don't stop")).toBe(1)
+})
+
+test('tells a playlist from a video inside one', () => {
+  expect(playlistId('https://www.youtube.com/playlist?list=PL1234567890ab')).toBe('PL1234567890ab')
+  expect(playlistId('https://www.youtube.com/watch?v=abcdefghijk&list=PL1234567890ab')).toBeNull()
+})
+
+test('reads a typed list of titles', () => {
+  for (const l of ['ABBA - Waterloo', '3. ABBA - Waterloo', '• ABBA – Waterloo']) expect(parseTitleLine(l)).toEqual({ artist: 'ABBA', title: 'Waterloo' })
+  expect(parseTitleLine('99 Luftballons')).toEqual({ artist: '', title: '99 Luftballons' })
+  expect(parseTitleLine('  ')).toBeNull()
+  expect([isoSeconds('PT3M32S'), isoSeconds('PT1H2S'), isoSeconds('PT45S')]).toEqual([212, 3602, 45])
 })

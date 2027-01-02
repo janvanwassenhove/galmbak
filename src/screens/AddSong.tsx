@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { openMedia, type Media } from '../lib/media'
+import { probe, type Job } from '../lib/auto'
 import { fitOf, looksLikeLrc, parseLrc, plainTrack, rankLyrics, searchLyrics, splitVideoTitle, type LyricHit } from '../lib/lyrics'
 import { saveSong } from '../lib/store'
 import type { Song, Source } from '../lib/types'
+import { AutoAdd, isVideo } from './AutoAdd'
 import { decodeText, looksLikeUltrastar, newId, parseUltrastar, youtubeId } from '../lib/ultrastar'
 
-const isVideo = (f: File) => f.type.startsWith('video/') || /\.(mp4|webm|mkv)$/i.test(f.name)
 const clock = (s: number) => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`
 const base = (s: string) => s.split(/[\\/]/).pop()!.toLowerCase()
 
@@ -41,25 +41,23 @@ export function AddSong({ onSaved, onImported, onBack }: { onSaved(s: Song, need
   useEffect(() => {
     setLength(0); setCheck('')
     if (!source) return
-    let stop = false, media: Media | null = null, timer = 0, tries = 0
+    let stop = false
     setCheck('Even testen…')
-    const song: Song = { id: 'preview', title: '', artist: '', source, offset: 0, tracks: [], addedAt: 0 }
-    const fail = (m: string) => { if (!stop) { stop = true; clearInterval(timer); setCheck(m) } }
-    openMedia(song, preview.current!, fail).then(m => {
-      if (stop) return m.destroy()
-      media = m
-      m.mute(); m.play()
-      timer = window.setInterval(() => {
-        const s = m.duration()
-        if (s) setLength(s)
-        if (m.title()) { const v = splitVideoTitle(m.title()); setTitle(t => t || v.title); setArtist(a => a || v.artist) }
-        if (m.playing() && m.time() > 1) { m.pause(); clearInterval(timer); setCheck('Speelt goed af.') }
-        else if (++tries > 40) { clearInterval(timer); setCheck('De video start niet vanzelf. Klik erop om te kijken of hij speelt.') }
-      }, 300)
-    }, e => fail((e as Error).message))
-    return () => { stop = true; clearInterval(timer); media?.destroy() }
+    probe(source, preview.current!, () => !stop).then(r => {
+      if (stop) return
+      setLength(r.length)
+      if (r.title) { const v = splitVideoTitle(r.title); setTitle(t => t || v.title); setArtist(a => a || v.artist) }
+      setCheck(r.plays ? 'Speelt goed af.' : 'Speelt niet vanzelf af. Probeer het nummer na het bewaren.')
+    }, e => { if (!stop) setCheck((e as Error).message) })
+    return () => { stop = true }
   }, [id, file]) // eslint-disable-line
 
+  const manual = useRef<HTMLDetailsElement>(null)
+  const byHand = (job: Job, a: string, t: string) => {
+    setFile(job.kind === 'file' ? job.file : null); setLink(job.kind === 'link' ? `https://youtu.be/${job.videoId}` : '')
+    setArtist(a); setTitle(t); setText(''); setHits(null); setMsg('')
+    manual.current!.open = true; manual.current!.scrollIntoView({ behavior: 'smooth' })
+  }
   const changeLink = async (v: string) => {
     setLink(v); setMsg(''); setFile(null)
     const vid = youtubeId(v)
@@ -110,9 +108,11 @@ export function AddSong({ onSaved, onImported, onBack }: { onSaved(s: Song, need
     : text.trim() ? 'Tekst zonder timing: die tik je hierna mee met de muziek.' : ''
   return (
     <main className="narrow">
-      <div className="head"><h1>Nieuw nummer</h1><button onClick={onBack}>Terug</button></div>
+      <div className="head"><h1>Nummers toevoegen</h1><button onClick={onBack}>Terug</button></div>
+      <AutoAdd onSaved={onImported} onOpen={s => onSaved(s, false)} onManual={byHand} />
+      <details ref={manual}><summary>Liever zelf invullen</summary>
       <label>YouTube-link
-        <input autoFocus value={link} placeholder="https://www.youtube.com/watch?v=…" onChange={e => void changeLink(e.target.value)} />
+        <input value={link} placeholder="https://www.youtube.com/watch?v=…" onChange={e => void changeLink(e.target.value)} />
       </label>
       {link && !id && <p className="hint warn">Dit is geen YouTube-link.</p>}
       <div className="row"><span className="hint">Geen goede video?</span><label className="button">Kies een mp3 of video van je pc<input hidden data-testid="own" type="file" accept="audio/*,video/*" onChange={e => {
@@ -142,6 +142,7 @@ export function AddSong({ onSaved, onImported, onBack }: { onSaved(s: Song, need
       {kind && <p className="hint">{kind}</p>}
       {msg && <p className="hint warn" role="status">{msg}</p>}
       <div className="row end"><button className="main" disabled={!text.trim() || busy} onClick={() => void save()}>Bewaar</button></div>
+      </details>
       <section className="box">
         <h3>Heb je al een UltraStar-map?</h3>
         <p>Kies de map. Alle nummers met hun mp3 of video komen in één keer binnen.</p>

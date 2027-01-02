@@ -29,6 +29,8 @@ export function EditSong({ song, settings, tapFirst, onChange, onBack, onTry }: 
   return (
     <main className="narrow">
       <div className="head"><h1>{song.title}</h1><button onClick={onBack}>Terug</button></div>
+      {song.check && <div className="notice"><span><b>Nakijken:</b> {song.check} Zing een stukje en schuif met ← → als de tekst niet gelijk loopt.</span>
+        <button onClick={() => onTry(song)}>Probeer</button><button className="main" onClick={() => change({ check: undefined })}>Klopt</button></div>}
       <div className="two">
         <label>Artiest<input value={song.artist} onChange={e => change({ artist: e.target.value })} /></label>
         <label>Titel<input value={song.title} onChange={e => change({ title: e.target.value })} /></label>

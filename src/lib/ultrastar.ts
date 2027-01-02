@@ -13,6 +13,9 @@ export function youtubeId(input: string): string | null {
   return m ? m[1] : null
 }
 
+/** Only for links to a list itself: a video copied out of a list is just that video. */
+export const playlistId = (s: string) => s.match(/youtube\.com\/playlist\?(?:.*&)?list=([\w-]{10,})/)?.[1] ?? null
+
 export const looksLikeUltrastar = (s: string) => /^#BPM:/im.test(s) && /^[:*FRG] *-?\d+ /m.test(s)
 
 const num = (s: string | undefined) => Number((s ?? '0').replace(',', '.')) || 0
