@@ -28,7 +28,7 @@ export function Stage({ song, acts, mode, short, settings, onDone, onQuit, onEdi
   const media = useRef<Media | null>(null)
   const offset = useRef(song.offset)
   const [error, setError] = useState(''), [noMic, setNoMic] = useState(false)
-  const [note, setNote] = useState(''), [waiting, setWaiting] = useState(true), [paused, setPaused] = useState(false)
+  const [note, setNote] = useState(''), [tip, setTip] = useState(''), [waiting, setWaiting] = useState(true), [paused, setPaused] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const done = useRef(onDone); done.current = onDone
 
@@ -50,15 +50,21 @@ export function Stage({ song, acts, mode, short, settings, onDone, onQuit, onEdi
     setError('')
     void (async () => {
       try {
-        if (!noMic) mics = await openMics(acts.map(a => settings.mics[a.mic]))
+        // First time round, a YouTube song has no melody yet: work it out while it plays.
+        // `false` means somebody wiped it, and does not want it back.
+        const learning = isDesktop && song.autoMelody !== false && song.source?.kind === 'youtube' && song.tracks.flat(2).every(n => n.pitch === null)
+        // It hears everything this window plays, so the singers must not come out of the speakers then.
+        const aloud = acts.some(a => (settings.mics[a.mic]?.voice ?? 0) > 0)
+        if (!noMic) {
+          mics = await openMics(acts.map(a => settings.mics[a.mic]), aloud && !learning)
+          mics.mics.forEach((m, i) => m.voice?.set(settings.mics[acts[i].mic].voice ?? 0, settings.reverb))
+          if (aloud && learning) setTip('Deze keer leert de app de melodie. Je stem komt pas de volgende keer door de boxen.')
+        }
         if (stop) return mics?.close()
         const m = await openMedia(song, host.current!, setError)
         if (stop) { m.destroy(); return mics?.close() }
         media.current = m
-        // First time round, a YouTube song has no melody yet: work it out while it plays.
-        // `false` means somebody wiped it, and does not want it back.
         const books = tracks.map(t => new MelodyBook(t.flat()))
-        const learning = isDesktop && song.autoMelody !== false && song.source?.kind === 'youtube' && song.tracks.flat(2).every(n => n.pitch === null)
         if (learning) tapOwnSound(audioContext()).then(x => { if (stop) x.close(); else tap = x }, e => console.warn(e))
         const keep = async () => {
           if (!tap) return
@@ -180,7 +186,7 @@ export function Stage({ song, acts, mode, short, settings, onDone, onQuit, onEdi
       </div>
       <canvas ref={canvas} className="notes" />
       <div className="stage-bar">
-        <span><b>{MODES[mode].name}</b> {note || (waiting && !error ? 'Video laden…' : MODES[mode].rule)}</span>
+        <span><b>{MODES[mode].name}</b> {note || (waiting && !error ? 'Video laden…' : tip || MODES[mode].rule)}</span>
         {waiting && <button onClick={() => media.current?.play()}>Start video</button>}
         <button onClick={toggle}>{paused ? 'Verder' : 'Pauze'}</button>
         <button onClick={skip}>Sla intro over</button>

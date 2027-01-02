@@ -22,6 +22,11 @@ Tot vier tegelijk: losse USB-micro's, SingStar-ontvangers (twee micro's op één
 keer: alles wat aangesloten is, wordt vanzelf gekozen. Elke micro heeft een eigen drempel. Bij het kiezen van een nummer
 bepaal je wie welke micro heeft. In Feest krijgt elke ploeg twee micro's als er vier zijn en elke ploeg minstens twee zangers heeft.
 
+### Je stem door de boxen
+
+Bij **Micro's** → **Stem door de boxen** zet je per micro het volume, met galm erbij. Bedoeld voor HDMI (tv in spelmodus) of boxen aan de pc, niet om te casten.
+Standaard staat het uit. Piept het, dan dempt de app die micro even. Terwijl de app een melodie leert, blijft je stem uit de boxen weg.
+
 ## Een nummer toevoegen
 
 Klik **Nummer toevoegen**, plak YouTube-links (één of veel) een link naar een afspeellijst of een lijst met titels (`Artiest - Titel`, één per regel), en klik **Voeg automatisch toe**. Mp3's en video's

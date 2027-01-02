@@ -47,15 +47,15 @@ export async function loadSongs(): Promise<Song[]> {
     .sort((a, b) => a.artist.localeCompare(b.artist) || a.title.localeCompare(b.title))
 }
 
-export interface MicSetup { deviceId: string; label: string; channel: 'mono' | 0 | 1; gate?: number }
-export interface Settings { mics: MicSetup[]; gate: number; latency: number; difficulty: Difficulty; names: string[] }
+export interface MicSetup { deviceId: string; label: string; channel: 'mono' | 0 | 1; gate?: number; /** How loud this voice comes out of the speakers, 0 to 1. */ voice?: number }
+export interface Settings { mics: MicSetup[]; reverb: number; gate: number; latency: number; difficulty: Difficulty; names: string[] }
 export const MAX_MICS = 4
 /** Mics differ in loudness, so each can have its own threshold. */
 export const gateOf = (s: Settings, mic: number) => s.mics[mic]?.gate ?? s.gate
 
 const DEFAULTS: Settings = {
   mics: [{ deviceId: 'default', label: 'Standaardmicro', channel: 'mono' }],
-  gate: 0.015, latency: 0.08, difficulty: 'easy', names: ['Speler 1', 'Speler 2', 'Speler 3', 'Speler 4'],
+  reverb: 0.3, gate: 0.015, latency: 0.08, difficulty: 'easy', names: ['Speler 1', 'Speler 2', 'Speler 3', 'Speler 4'],
 }
 function read<T>(key: string, fallback: T): T {
   try { return JSON.parse(localStorage.getItem(key) ?? 'null') ?? fallback } catch { return fallback }

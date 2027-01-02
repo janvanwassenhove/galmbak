@@ -1,5 +1,6 @@
 import type { Heard } from './engine'
 import { detectPitch, rms } from './pitch'
+import { Voice } from './voice'
 import { MAX_MICS, type MicSetup } from './store'
 
 let ctx: AudioContext | null = null
@@ -18,9 +19,15 @@ export class Mic {
   level = 0
   private buf: Float32Array<ArrayBuffer>
   private recent: number[] = []
-  constructor(private node: AnalyserNode) { this.buf = new Float32Array(node.fftSize) }
+  constructor(private node: AnalyserNode, readonly voice?: Voice) { this.buf = new Float32Array(node.fftSize) }
 
   hear(gate: number): Heard {
+    const h = this.listen(gate)
+    this.voice?.follow(h.voiced, this.level, h.midi)
+    return h
+  }
+
+  private listen(gate: number): Heard {
     this.node.getFloatTimeDomainData(this.buf)
     this.level = rms(this.buf)
     if (this.level < gate) { this.recent = []; return { voiced: false, midi: null } }
@@ -34,16 +41,20 @@ export class Mic {
 
 export interface MicSet { mics: Mic[]; close(): void }
 
-/** Opens each device once, even when a SingStar-style receiver carries two singers on it. */
-export async function openMics(setups: MicSetup[]): Promise<MicSet> {
+/**
+ * Opens each device once, even when a SingStar-style receiver carries two singers on it.
+ * With `aloud`, each mic can also be sent to the speakers.
+ */
+export async function openMics(setups: MicSetup[], aloud = false): Promise<MicSet> {
   if (!navigator.mediaDevices) throw new Error('Micro’s werken alleen via http://localhost of https.')
   const ac = audioContext()
   await ac.resume()
   const streams = new Map<string, { stream: MediaStream; split: ChannelSplitterNode; src: MediaStreamAudioSourceNode }>()
-  const nodes: AudioNode[] = []
+  const nodes: AudioNode[] = [], voices: Voice[] = []
   let current = ''
   const close = () => {
     nodes.forEach(n => n.disconnect())
+    voices.forEach(v => v.close())
     for (const s of streams.values()) { s.src.disconnect(); s.stream.getTracks().forEach(t => t.stop()) }
   }
   try {
@@ -64,7 +75,9 @@ export async function openMics(setups: MicSetup[]): Promise<MicSet> {
       if (m.channel === 'mono') s.src.connect(a)
       else s.split.connect(a, m.channel)
       nodes.push(a)
-      mics.push(new Mic(a))
+      const voice = aloud ? new Voice(ac, m.channel === 'mono' ? s.src : s.split, m.channel === 'mono' ? 0 : m.channel) : undefined
+      if (voice) voices.push(voice)
+      mics.push(new Mic(a, voice))
     }
     return { mics, close }
   } catch (e) {

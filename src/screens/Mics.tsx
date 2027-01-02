@@ -10,7 +10,7 @@ export function Mics({ settings, onSettings }: { settings: Settings; onSettings(
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([])
   const [error, setError] = useState(''), [measuring, setMeasuring] = useState(''), [round, setRound] = useState(0)
   const set = useRef<MicSet | null>(null), busy = useRef(false)
-  const bars = useRef<(HTMLElement | null)[]>([]), tones = useRef<(HTMLElement | null)[]>([])
+  const bars = useRef<(HTMLElement | null)[]>([]), tones = useRef<(HTMLElement | null)[]>([]), warns = useRef<(HTMLElement | null)[]>([])
   const live = useRef(settings); live.current = settings
   const key = JSON.stringify(settings.mics.map(m => [m.deviceId, m.channel]))
   const all = (d: MediaDeviceInfo[]) => { const mics = suggestMics(d); if (mics.length) onSettings({ ...live.current, mics }) }
@@ -26,11 +26,15 @@ export function Mics({ settings, onSettings }: { settings: Settings; onSettings(
     return () => navigator.mediaDevices?.removeEventListener('devicechange', again)
   }, [])
 
+  const speak = (on = true) => set.current?.mics.forEach((m, i) => m.voice?.set(on ? live.current.mics[i]?.voice ?? 0 : 0, live.current.reverb))
+  useEffect(() => speak(), [settings]) // eslint-disable-line
+
   useEffect(() => {
     let stop = false, raf = 0
-    openMics(settings.mics).then(s => {
+    openMics(settings.mics, true).then(s => {
       if (stop) return s.close()
       set.current = s
+      speak()
       const frame = () => {
         raf = requestAnimationFrame(frame)
         if (busy.current) return
@@ -38,6 +42,8 @@ export function Mics({ settings, onSettings }: { settings: Settings; onSettings(
           const h = m.hear(gateOf(live.current, i))
           const b = bars.current[i], t = tones.current[i]
           if (b) b.style.transform = `scaleX(${Math.min(1, Math.sqrt(m.level) * 1.6)})`
+          const w = warns.current[i]
+          if (w) w.textContent = m.voice?.howling ? 'Rondzingen! Even gedempt. Zet hem zachter of ga verder van de boxen.' : ''
           if (t) t.textContent = h.midi === null ? '–' : NOTES[((Math.round(h.midi) % 12) + 12) % 12]
         })
       }
@@ -55,12 +61,13 @@ export function Mics({ settings, onSettings }: { settings: Settings; onSettings(
   }
   const measure = async () => {
     if (!set.current) return
-    busy.current = true; setError('')
+    // Otherwise the beeps would come back out of the speakers and be measured twice.
+    busy.current = true; setError(''); speak(false)
     try {
       const s = await measureLatency(set.current.mics[0], gateOf(live.current, 0), i => setMeasuring(`Piep ${i + 1} van 5`))
       onSettings({ ...settings, latency: Math.round(s * 100) / 100 })
     } catch (e) { setError((e as Error).message) }
-    busy.current = false; setMeasuring('')
+    busy.current = false; setMeasuring(''); speak()
   }
 
   return (
@@ -95,6 +102,20 @@ export function Mics({ settings, onSettings }: { settings: Settings; onSettings(
           <button className="main" disabled={!!measuring} onClick={() => void measure()}>{measuring || 'Meet automatisch'}</button>
           <label className="inline">Vertraging (s)<input data-testid="latency" type="number" min={0} max={3} step={0.01} value={settings.latency} onChange={e => onSettings({ ...settings, latency: Math.max(0, Number(e.target.value) || 0) })} /></label>
         </div>
+      </section>
+      <section className="box">
+        <h3>Stem door de boxen</h3>
+        <p>Voor een tv met HDMI of boxen aan de pc. Cast je, laat dit dan op 0: je hoort jezelf dan te laat.</p>
+        {settings.mics.map((m, i) => (
+          <div className="voice" key={i} style={{ '--c': COLORS[i] } as React.CSSProperties}>
+            <span>{i + 1}. {m.label}</span>
+            <input type="range" aria-label={`Stem micro ${i + 1}`} min={0} max={1} step={0.05} value={m.voice ?? 0}
+              onChange={e => onSettings({ ...settings, mics: settings.mics.map((x, j) => j === i ? { ...x, voice: Number(e.target.value) } : x) })} />
+            <b>{m.voice ? `${Math.round(m.voice * 100)}%` : 'uit'}</b><small ref={e => { warns.current[i] = e }} />
+          </div>))}
+        <div className="voice"><span>Galm</span><input type="range" aria-label="Galm" min={0} max={1} step={0.05} value={settings.reverb} onChange={e => onSettings({ ...settings, reverb: Number(e.target.value) })} /><b>{Math.round(settings.reverb * 100)}%</b></div>
+        {settings.latency > 0.18 && settings.mics.some(m => m.voice) && <p className="hint warn">De gemeten vertraging is groot ({settings.latency.toFixed(2)} s). Hoor je jezelf te laat, zet de tv dan in spelmodus.</p>}
+        <p className="hint">Begin zacht en schuif omhoog terwijl je zingt. Piept het, dan dempt de app die micro even vanzelf.</p>
       </section>
       <section className="box">
         <h3>Hoe streng?</h3>
