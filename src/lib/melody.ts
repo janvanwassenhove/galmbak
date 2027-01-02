@@ -1,5 +1,5 @@
-import type { Note, Song, Track } from './types'
-import { mediaUrl } from './store'
+import { beQuiet } from '../Desktop'
+import type { Note, Track } from './types'
 
 /**
  * Finds the sung melody inside a finished mix. Voices sit in the middle of the stereo picture
@@ -35,6 +35,8 @@ export class MelodyEar {
   private re: Float32Array
   private im: Float32Array
   private mag: Float32Array
+  /** How much the last frame sounded like somebody singing: strong in the middle, with clear tones. */
+  voice = 0
   constructor(private rate: number, readonly size: number) {
     this.win = Float32Array.from({ length: size }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / size))
     this.re = new Float32Array(size); this.im = new Float32Array(size); this.mag = new Float32Array(size / 2)
@@ -45,9 +47,11 @@ export class MelodyEar {
     const { size: n, re, im, mag } = this
     let loud = 0
     for (let i = 0; i < n; i++) { re[i] = left[i] * this.win[i]; im[i] = right[i] * this.win[i]; loud += left[i] * left[i] + right[i] * right[i] }
+    this.voice = -4
     if (loud / n < 1e-6) return null
     // Left and right go through one transform, as real and imaginary part, and are split after.
     fft(re, im)
+    let band = 0
     for (let k = 1; k < n / 2; k++) {
       const a = re[k], b = im[k], c = re[n - k], d = im[n - k]
       const lr = (a + c) / 2, li = (b - d) / 2, rr = (b + d) / 2, ri = (c - a) / 2
@@ -56,6 +60,7 @@ export class MelodyEar {
       const f = (k * this.rate) / n
       // Kick and bass live below the voice.
       mag[k] = Math.sqrt(Math.sqrt(both) * middle) * (f < 170 ? (f / 170) ** 2 : 1)
+      if (f > 300 && f < 3500) band += mag[k] * mag[k]
     }
     const out = new Float32Array(COUNT)
     let sum = 0
@@ -78,6 +83,7 @@ export class MelodyEar {
     }
     if (!sum) return null
     for (let m = 0; m < COUNT; m++) out[m] *= COUNT / sum
+    this.voice = Math.log10(band / n + 1e-4) + 0.25 * Math.max(...out)
     return out
   }
 }
@@ -138,37 +144,17 @@ export class MelodyBook {
   }
 }
 
-const breathe = () => new Promise(r => setTimeout(r))
+export interface Tap { hear(): Float32Array | null; /** How much the last frame sounded like singing. */ voice(): number; delay: number; close(): void }
 
-/** Reads a file of your own from start to end, much faster than it plays. */
-export async function learnFromFile(song: Song, progress: (part: number) => void, alive: () => boolean): Promise<{ tracks: Track[]; found: number } | null> {
-  if (song.source?.kind !== 'file') return null
-  const data = song.source.blob ? await song.source.blob.arrayBuffer() : await (await fetch(mediaUrl(song.id))).arrayBuffer()
-  const rate = 22050, size = 2048, hop = 441
-  const audio = await new OfflineAudioContext(2, 1, rate).decodeAudioData(data)
-  const left = audio.getChannelData(0), right = audio.numberOfChannels > 1 ? audio.getChannelData(1) : left
-  const ear = new MelodyEar(rate, size), books = song.tracks.map(t => new MelodyBook(t.flat()))
-  for (let i = 0, n = 0; i + size < left.length; i += hop) {
-    const t = (i + size / 2) / rate - song.offset, where = books.map(b => b.at(t))
-    if (where.every(w => w < 0)) continue
-    const tones = ear.hear(left.subarray(i, i + size), right.subarray(i, i + size))
-    if (tones) where.forEach((w, b) => { if (w >= 0) books[b].add(w, tones) })
-    if (++n % 100 === 0) { progress(i / left.length); await breathe(); if (!alive()) return null }
-  }
-  const done = books.map((b, i) => b.write(song.tracks[i]))
-  return { tracks: done.map(d => d.track), found: done.reduce((s, d) => s + d.found, 0) }
-}
-
-export interface Tap { hear(): Float32Array | null; delay: number; close(): void }
-
-/** Listens to what this very window plays. Nothing is recorded. */
-export async function tapOwnSound(ac: AudioContext): Promise<Tap> {
+/** Listens to what this very window plays. Nothing is recorded. `silent` keeps it off the speakers. */
+export async function tapOwnSound(ac: AudioContext, silent = false): Promise<Tap> {
+  await beQuiet(silent)
   let stream: MediaStream
   try {
     stream = await navigator.mediaDevices.getDisplayMedia({
       video: true, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
       // Chrome asks which tab; these point it at this one, and keep the sound on the speakers.
-      ...{ preferCurrentTab: true, selfBrowserSurface: 'include', suppressLocalAudioPlayback: false },
+      ...{ preferCurrentTab: true, selfBrowserSurface: 'include', suppressLocalAudioPlayback: silent },
     } as DisplayMediaStreamOptions)
   } catch { throw new Error('Meeluisteren is niet toegestaan. Kies dit tabblad en zet “Tabbladaudio delen” aan.') }
   stream.getVideoTracks().forEach(t => t.stop())
@@ -183,6 +169,7 @@ export async function tapOwnSound(ac: AudioContext): Promise<Tap> {
   const buf = ears.map(() => new Float32Array(size)), ear = new MelodyEar(ac.sampleRate, size)
   return {
     hear: () => { ears.forEach((a, i) => a.getFloatTimeDomainData(buf[i])); return ear.hear(buf[0], buf[1]) },
+    voice: () => ear.voice,
     delay: size / 2 / ac.sampleRate + 0.03,
     close: () => { src.disconnect(); stream.getTracks().forEach(t => t.stop()) },
   }

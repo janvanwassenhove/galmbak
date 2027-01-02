@@ -1,8 +1,9 @@
 import { parseLrc, searchLyrics, splitVideoTitle, type LyricHit } from './lyrics'
-import { learnFromFile } from './melody'
+import { Timeline } from './align'
+import { finish, hearFile } from './learn'
 import { openMedia, type Media } from './media'
 import { newId } from './ultrastar'
-import { findVideos, youtubeKey } from './youtubeSearch'
+import { albumFirst, findVideos, youtubeKey, type Found } from './youtubeSearch'
 import type { Song, Source } from './types'
 
 export interface Wanted { artist: string; title: string; length: number }
@@ -81,21 +82,31 @@ const quietly = async <T,>(f: () => Promise<T>): Promise<T> => {
   }
 }
 
+type Rated = { v: Found; m: Match | null }
+/** Sure before unsure, then (if wanted) the album recording, then the closest in length. */
+export const bestFirst = (r: Rated[], album: boolean): Rated[] => {
+  const off = (x: Rated) => Math.abs(x.v.length - (x.m!.hit.duration ?? 0))
+  return [...r].sort((a, b) => Number(b.m!.sure) - Number(a.m!.sure) || (album ? Number(b.v.album) - Number(a.v.album) : 0) || off(a) - off(b))
+}
+
 /** From a title alone: the video whose length fits the lyrics wins over the first one found. */
 async function addTitle(job: { artist: string; title: string }, host: HTMLElement, alive: () => boolean): Promise<Outcome> {
   const { artist, title } = job, failed = (why: string): Outcome => ({ state: 'failed', why, artist, title })
   if (!youtubeKey()) return failed('Zoek zelf een video, of stel hierboven een zoeksleutel in.')
-  const videos = await findVideos(artist, title)
+  const album = albumFirst(), videos = await findVideos(artist, album ? `${title} topic` : title)
   if (!videos.length) return failed('Geen video gevonden die hier mag spelen.')
   const hits = await quietly(() => searchLyrics(artist, title))
   const rated = videos.map(v => ({ v, m: pickLyrics(hits, { artist, title, length: v.length }) })).filter(r => r.m)
   if (!rated.length) return failed('Geen tekst met timing gevonden.')
   let why = ''
-  for (const { v, m } of rated.sort((a, b) => Number(b.m!.sure) - Number(a.m!.sure)).slice(0, 3)) {
+  for (const { v, m } of bestFirst(rated, album).slice(0, 3)) {
     if (!alive()) break
     let plays: boolean
     try { ({ plays } = await probe({ kind: 'youtube', videoId: v.videoId }, host, alive)) } catch (e) { why = (e as Error).message; continue }
-    return toSong(heardIt(m!, plays), { kind: 'youtube', videoId: v.videoId }, artist, title)
+    const out = toSong(heardIt(m!, plays), { kind: 'youtube', videoId: v.videoId }, artist, title)
+    // Album uploads show a still picture.
+    if (out.state !== 'failed' && v.album) out.song.animated = true
+    return out
   }
   return failed(why)
 }
@@ -138,10 +149,12 @@ export async function addOne(job: Job, host: HTMLElement, alive: () => boolean, 
     if (m && job.kind === 'file') {
       const out = toSong(heardIt(m, plays), source, artist, title)
       if (out.state !== 'failed') {
-        onName(`${artist} – ${title}: melodie zoeken…`)
-        // Without a melody the song still works, on rhythm.
-        const learnt = await learnFromFile(out.song, () => {}, alive).catch(() => null)
-        if (learnt?.found) Object.assign(out.song, { tracks: learnt.tracks, autoMelody: true })
+        onName(`${artist} – ${title}: luisteren…`)
+        // Without this the song still works, on rhythm and with the text as it came.
+        const heard = new Timeline()
+        await hearFile(out.song, heard, () => {}, alive).catch(() => {})
+        const learnt = finish(out.song, heard, { tones: true })
+        if (learnt.sure) return { state: 'sure', song: learnt.song, why: '' }
       }
       return out
     }

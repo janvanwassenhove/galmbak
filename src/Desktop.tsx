@@ -4,15 +4,16 @@ import { Icon } from './ui'
 interface Result { ok: boolean; error?: string; version?: string | null }
 type State = { phase: 'available' | 'ready'; version: string } | { phase: 'downloading'; percent: number }
 interface Bridge {
-  version(): Promise<string>; openForCasting(): Promise<void>; onUpdate(cb: (s: State) => void): void
+  version(): Promise<string>; openForCasting(): Promise<void>; quiet(on: boolean): Promise<void>; onUpdate(cb: (s: State) => void): void
   checkUpdate(): Promise<Result>; downloadUpdate(): Promise<Result>; installUpdate(): Promise<void>
 }
 /** Present in the installed app only, not in a browser tab. */
-const bridge = (window as unknown as { mitysing?: Bridge }).mitysing
+const bridge = (globalThis as unknown as { mitysing?: Bridge }).mitysing
 const RELEASES = `https://github.com/janvanwassenhove/${import.meta.env.VITE_REPO ?? 'galmbak'}/releases/latest`
 
 /** In the app, hearing our own window needs no question to the user. */
 export const isDesktop = !!bridge
+export const beQuiet = async (on: boolean) => { await bridge?.quiet(on) }
 
 let state: State | null = null
 let tell = (_: State) => {}

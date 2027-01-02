@@ -43,9 +43,11 @@ async function boot() {
   session.defaultSession.setPermissionRequestHandler((_w, p, done, d) => done(allowed(p, d.requestingUrl)))
   session.defaultSession.setPermissionCheckHandler((_w, p, origin) => allowed(p, origin))
 
+  let quiet = false
+  ipcMain.handle('tap:quiet', (_e, on) => { quiet = !!on })
   // Lets the page hear its own window, to work out a melody. Never another window or the screen.
   session.defaultSession.setDisplayMediaRequestHandler((request, answer) => {
-    if (request.frame && ours(request.frame.url)) answer({ video: request.frame, audio: request.frame, enableLocalEcho: true })
+    if (request.frame && ours(request.frame.url)) answer({ video: request.frame, audio: request.frame, enableLocalEcho: !quiet })
     else answer({})
   })
 

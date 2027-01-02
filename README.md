@@ -56,11 +56,17 @@ Een UltraStar-`.txt` plakken of een hele UltraStar-map kiezen werkt ook; daar zi
 
 Is er een clip, dan speelt die. Bij een mp3 krijg je een geanimeerde achtergrond. Per nummer kies je zelf bij **Bewerk** → **Achtergrond**.
 
-Loopt de tekst voor of achter? Pijltje links of rechts tijdens het zingen. Dat wordt bewaard.
+**Tekst en video gelijkzetten gaat automatisch.** Een clip begint vaak later dan de albumversie waarop de tekst getimed is. Klik op het startscherm op **Zet alles
+juist**: de app speelt je nummers stil af, hoort waar er gezongen wordt en legt de tekst daarop. Ze doet dat ook terwijl je een nieuw nummer zingt. Is ze niet zeker,
+dan verandert ze niets en krijgt het nummer "nakijken".
+
+Met de hand kan ook. Druk tijdens het zingen op **T** en daarna op spatie zodra
+je het eerste woord van de getoonde regel hoort. Alles schuift mee en wordt bewaard. Loopt hij pas later uit elkaar, kies dan **Bewerk** → **Tekst en melodie** →
+**Zet per regel gelijk**.
 
 ## Toetsen
 
-Esc of spatie: pauzemenu. S: intro overslaan. ← →: tekst vroeger of later. De hele app werkt met alleen het toetsenbord.
+Esc of spatie: pauzemenu. T: tekst gelijkzetten. S: intro overslaan. ← →: tekst vroeger of later. De hele app werkt met alleen het toetsenbord.
 
 ## Toegankelijkheid
 

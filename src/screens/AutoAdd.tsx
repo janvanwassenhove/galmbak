@@ -3,7 +3,7 @@ import { addOne, parseTitleLine, type Job, type Outcome } from '../lib/auto'
 import { playlistVideos } from '../lib/media'
 import { loadSongs, saveSong } from '../lib/store'
 import { FilePick } from '../ui'
-import { setYoutubeKey, youtubeKey } from '../lib/youtubeSearch'
+import { albumFirst, setAlbumFirst, setYoutubeKey, youtubeKey } from '../lib/youtubeSearch'
 import type { Song } from '../lib/types'
 import { playlistId, youtubeId } from '../lib/ultrastar'
 
@@ -11,8 +11,8 @@ export const isVideo = (f: File) => f.type.startsWith('video/') || /\.(mp4|webm|
 
 interface Row { job: Job; name: string; out?: Outcome }
 
-export function AutoAdd({ onSaved, onOpen, onManual }: { onSaved(): void; onOpen(s: Song): void; onManual(job: Job, artist: string, title: string): void }) {
-  const [text, setText] = useState(''), [rows, setRows] = useState<Row[]>([]), [busy, setBusy] = useState(false), [msg, setMsg] = useState(''), [key, setKey] = useState(youtubeKey)
+export function AutoAdd({ onSaved, onOpen, onManual, onPrepare }: { onPrepare(): void; onSaved(): void; onOpen(s: Song): void; onManual(job: Job, artist: string, title: string): void }) {
+  const [text, setText] = useState(''), [rows, setRows] = useState<Row[]>([]), [busy, setBusy] = useState(false), [msg, setMsg] = useState(''), [key, setKey] = useState(youtubeKey), [album, setAlbum] = useState(albumFirst)
   const host = useRef<HTMLDivElement>(null), alive = useRef(true)
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
 
@@ -65,6 +65,7 @@ export function AutoAdd({ onSaved, onOpen, onManual }: { onSaved(): void; onOpen
         <ol><li>Open <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noreferrer">YouTube Data API v3</a> in Google Cloud, maak een project en klik Enable.</li>
           <li>Ga naar <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noreferrer">Credentials</a> en kies Create credentials → API key. Beperk de sleutel tot YouTube Data API v3.</li><li>Plak hem hier. Hij blijft op deze pc.</li></ol>
         <input aria-label="Zoeksleutel" type="password" autoComplete="off" value={key} onChange={e => { setKey(e.target.value); setYoutubeKey(e.target.value) }} /></details>
+      {key && <label className="check"><input type="checkbox" checked={album} onChange={e => { setAlbum(e.target.checked); setAlbumFirst(e.target.checked) }} /><span><b>Liever een juiste tekst dan de clip</b><small>Kiest bij titels de albumopname. De tekst loopt dan meestal meteen gelijk; je ziet een animatie in plaats van de videoclip.</small></span></label>}
       {msg && <p className="hint" role="status">{msg}</p>}
       <div className={`auto-run ${busy ? '' : 'idle'}`}>
         <div className="host" ref={host} />
@@ -72,6 +73,7 @@ export function AutoAdd({ onSaved, onOpen, onManual }: { onSaved(): void; onOpen
       </div>
       {rows.length > 0 && <>
         {!busy && <p><b>{count('sure')} klaar</b>{count('check') > 0 && `, ${count('check')} na te kijken`}{count('failed') > 0 && `, ${count('failed')} niet gelukt`}.</p>}
+        {!busy && rows.some(r => r.job.kind !== 'file' && r.out && r.out.state !== 'failed') && <div className="notice"><span><b>Nog één stap:</b> laat de app de tekst gelijkzetten met de video en de melodie leren.</span><button className="main" onClick={onPrepare}>Zet alles juist</button></div>}
         <ul className="auto-list">{rows.map((r, i) => <li key={i} className={r.out?.state ?? 'wait'}>
           <span className="state">{!r.out ? (i === done && busy ? 'Bezig…' : 'Wacht') : { sure: 'Klaar', check: 'Nakijken', failed: 'Niet gelukt' }[r.out.state]}</span>
           <span className="what"><b>{r.out && r.out.state !== 'failed' ? `${r.out.song.artist} – ${r.out.song.title}` : r.name}</b>{r.out?.why && <small>{r.out.why}</small>}</span>

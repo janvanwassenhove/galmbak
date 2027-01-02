@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { Cover, ModeIcon } from '../Art'
 import { MODES } from '../lib/engine'
+import { needsSync } from '../lib/learn'
 import { hasSung, highScores, MAX_MICS, type Settings } from '../lib/store'
 import { COLORS, type Mode, type Song } from '../lib/types'
 import { Dialog, Icon, Mark } from '../ui'
@@ -27,10 +28,10 @@ const SORTS: Record<string, [string, (a: Song, b: Song) => number]> = {
 
 interface Props {
   songs: Song[]; settings: Settings; onSettings(s: Settings): void; onSing(song: Song, acts: Act[], mode: Mode, short: boolean, karaoke: boolean): void
-  onEdit(s: Song, tab?: string): void; onAdd(): void; onMics(): void; onParty(): void
+  onEdit(s: Song, tab?: string): void; onAdd(): void; onMics(): void; onParty(): void; onPrepare(s: Song[]): void
 }
 
-export function Library({ songs, settings, onSettings, onSing, onEdit, onAdd, onMics, onParty }: Props) {
+export function Library({ songs, settings, onSettings, onSing, onEdit, onAdd, onMics, onParty, onPrepare }: Props) {
   const [q, setQ] = useState(''), [pick, setPick] = useState<Song | null>(null), [hotId, setHot] = useState('')
   const [filter, setFilter] = useState('all'), [sort, setSort] = useState('artist')
   const grid = useRef<HTMLUListElement>(null), hover = useRef(0)
@@ -51,6 +52,7 @@ export function Library({ songs, settings, onSettings, onSing, onEdit, onAdd, on
     [hasSung(), 'Zing een proefnummer', 'Ode an die Freude zit er al in.', () => setPick(songs.find(s => s.id === 'demo-freude') ?? songs[0])],
     [songs.some(s => s.addedAt > 0), 'Voeg je eigen nummers toe', 'Plak een YouTube-link of een lijst.', onAdd],
   ]
+  const loose = songs.filter(needsSync)
   const todo = steps.filter(s => !s[0]).length
   return (
     <main className="home">
@@ -72,6 +74,8 @@ export function Library({ songs, settings, onSettings, onSing, onEdit, onAdd, on
           <span className="num" aria-hidden>{done ? <Icon name="check" /> : i + 1}</span><span><b>{title}</b><small>{done ? 'Klaar' : text}</small></span>
           {!done && <button className={steps.findIndex(s => !s[0]) === i ? 'main' : ''} onClick={go} aria-label={title}>Start</button>}</li>)}</ol>
       </section>}
+
+      {loose.length > 0 && <div className="notice"><span><b>{loose.length === 1 ? 'Eén nummer is' : `${loose.length} nummers zijn`} nog niet nagekeken.</b> De app kan de tekst zelf gelijkzetten en de melodie leren.</span><button className="main" onClick={() => onPrepare(loose)}>Zet alles juist</button></div>}
 
       <section className="tiles" aria-label="Snel starten">
         <button className="tile a" onClick={onParty}><Icon name="party" /><b>Feest met ploegen</b><span>Rondes, opdrachten en jokers</span></button>

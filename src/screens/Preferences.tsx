@@ -146,7 +146,7 @@ export function Preferences({ settings, onSettings }: { settings: Settings; onSe
       </section>
       <section className="box">
         <h2 className="sub">Toetsen</h2>
-        <dl className="keys"><dt><kbd>Esc</kbd> of <kbd>spatie</kbd></dt><dd>Pauzemenu</dd><dt><kbd>S</kbd></dt><dd>Sla de intro over</dd><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Tekst vroeger of later</dd><dt><kbd>F11</kbd></dt><dd>Volledig scherm</dd></dl>
+        <dl className="keys"><dt><kbd>Esc</kbd> of <kbd>spatie</kbd></dt><dd>Pauzemenu</dd><dt><kbd>T</kbd></dt><dd>Zet de tekst gelijk met één druk</dd><dt><kbd>S</kbd></dt><dd>Sla de intro over</dd><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Tekst vroeger of later</dd><dt><kbd>F11</kbd></dt><dd>Volledig scherm</dd></dl>
       </section>
       </>}
       </Panel>

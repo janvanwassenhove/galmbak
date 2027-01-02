@@ -34,6 +34,8 @@ export interface Song {
   check?: string
   /** The tones were worked out from the music, not written or sung in. */
   autoMelody?: boolean
+  /** The text was put in place, by hand or by the app. */
+  synced?: boolean
   /** The same song without the singer. `transpose`: semitones it is higher than the original. */
   karaoke?: { source: Source; offset: number; transpose?: number; animated?: boolean }
   addedAt: number

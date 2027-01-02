@@ -5,10 +5,13 @@ import { hasClip, Scene } from '../Art'
 import { isDesktop } from '../Desktop'
 import { MAX_SCORE, MODES, praise, RACE_TARGET, shorten, Singer, trackEnd, type Heard } from '../lib/engine'
 import { Particles } from '../lib/fx'
+import { forgetLearnt, offsetFrom } from '../lib/sync'
 import { asKaraoke, withOffset } from '../lib/version'
 import { Dialog, Icon, Mark } from '../ui'
 import { openMedia, type Media } from '../lib/media'
-import { MelodyBook, tapOwnSound, type Tap } from '../lib/melody'
+import { findOffset, Timeline } from '../lib/align'
+import { finish } from '../lib/learn'
+import { tapOwnSound, type Tap } from '../lib/melody'
 import { audioContext, openMics, type MicSet } from '../lib/mics'
 import { gateOf, saveSong, type Settings } from '../lib/store'
 import type { Mode, Song } from '../lib/types'
@@ -30,9 +33,9 @@ export function Stage({ song: original, karaoke: wanted = false, acts, mode, sho
   const scoreEls = useRef<(HTMLElement | null)[]>([]), praiseEls = useRef<(HTMLElement | null)[]>([])
   const cardEls = useRef<(HTMLElement | null)[]>([])
   const media = useRef<Media | null>(null)
-  const offset = useRef(song.offset)
+  const offset = useRef(song.offset), byHand = useRef(!!original.synced)
   const [error, setError] = useState(''), [noMic, setNoMic] = useState(false)
-  const [note, setNote] = useState(''), [tip, setTip] = useState(''), [waiting, setWaiting] = useState(true), [menu, setMenu] = useState(false), [idle, setIdle] = useState(false)
+  const [note, setNote] = useState(''), [tip, setTip] = useState(''), [waiting, setWaiting] = useState(true), [menu, setMenu] = useState(false), [sync, setSync] = useState<number | null>(null), [idle, setIdle] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const done = useRef(onDone); done.current = onDone
 
@@ -56,7 +59,7 @@ export function Stage({ song: original, karaoke: wanted = false, acts, mode, sho
       try {
         // First time round, a YouTube song has no melody yet: work it out while it plays.
         // `false` means somebody wiped it, and does not want it back.
-        const learning = isDesktop && !karaoke && song.autoMelody !== false && song.source?.kind === 'youtube' && song.tracks.flat(2).every(n => n.pitch === null)
+        const learning = isDesktop && !karaoke && song.autoMelody !== false && song.source?.kind === 'youtube' && (!original.synced || song.tracks.flat(2).every(n => n.pitch === null))
         // It hears everything this window plays, so the singers must not come out of the speakers then.
         const aloud = acts.some(a => (settings.mics[a.mic]?.voice ?? 0) > 0)
         if (!noMic) {
@@ -68,14 +71,27 @@ export function Stage({ song: original, karaoke: wanted = false, acts, mode, sho
         const m = await openMedia(song, host.current!, setError)
         if (stop) { m.destroy(); return mics?.close() }
         media.current = m
-        const books = tracks.map(t => new MelodyBook(t.flat()))
+        // Kept by the music's own clock: the text may still be shifted while we listen.
+        const listened = new Timeline()
+        let lastTry = 0, guess: number | null = null
         if (learning) tapOwnSound(audioContext()).then(x => { if (stop) x.close(); else tap = x }, e => console.warn(e))
         const keep = async () => {
           if (!tap) return
-          const done = books.map((b, i) => b.write(tracks[i])), all = tracks.flat(2).length
-          if (done.reduce((s, d) => s + d.found, 0) < all * 0.5) return
-          // A short round taught us the first part only; the rest stays as it was.
-          await saveSong({ ...song, offset: offset.current, autoMelody: true, tracks: song.tracks.map((t, i) => [...done[i].track, ...t.slice(done[i].track.length)]) })
+          const { song: out, tones } = finish(original, listened, { tones: true, offset: offset.current, keepOffset: byHand.current })
+          // A short round hears only part of the text, so it may not decide about the rest.
+          if (!short || tones) await saveSong(out)
+        }
+        /** Moves the text during the song as soon as two looks in a row agree. */
+        const place = (now: number) => {
+          if (byHand.current || now < 25 || now - lastTry < 4) return
+          lastTry = now
+          const f = findOffset(song.tracks[0], listened)
+          if (f?.sure && guess !== null && Math.abs(f.offset - guess) < 0.15 && Math.abs(f.offset - offset.current) > 0.15) {
+            offset.current = f.offset
+            void saveSong({ ...original, offset: f.offset, synced: true, check: undefined })
+            setTip('De app heeft de tekst gelijkgezet.')
+          }
+          guess = f?.sure ? f.offset : null
         }
         m.play()
         let prev = -1, seen = acts.map(() => -1)
@@ -90,8 +106,9 @@ export function Stage({ song: original, karaoke: wanted = false, acts, mode, sho
           if (mics) heard = mics.mics.map((x, i) => x.hear(gateOf(settings, acts[i].mic)))
           const together = mode !== 'coop' || singers.every((s, i) => s.noteAt(sung) < 0 || s.hitsAt(sung, heard[i]))
           if (tap && on) {
-            const at = t - tap.delay, where = books.map(b => b.at(at)), tones = where.some(w => w >= 0) ? tap.hear() : null
-            if (tones) where.forEach((w, b) => { if (w >= 0) books[b].add(w, tones) })
+            const at = m.time() - tap.delay, last = listened.frames[listened.frames.length - 1]
+            // During an advert the clock stands still: what sounds then is not the song.
+            if (!last || at > last.at + 0.015 || at < last.at - 1) { const x = tap.hear(); listened.add(at, tap.voice(), x); place(at) }
           }
           if (on && prev >= 0) singers.forEach((s, i) => s.update(prev, sung, heard[i], together))
           prev = sung
@@ -147,11 +164,26 @@ export function Stage({ song: original, karaoke: wanted = false, acts, mode, sho
     const next = t < firstNote ? firstNote : g[0].t
     if (next - t > 4) m.seek(next - 3 + offset.current)
   }
-  const nudge = (d: number) => {
-    offset.current = Math.round((offset.current + d) * 100) / 100
-    void saveSong(withOffset(original, karaoke, offset.current))
-    setNote(`Tekst ${offset.current >= 0 ? '+' : '−'}${Math.abs(offset.current).toFixed(2)} s`)
+  const nudge = (d: number) => shift(Math.round((offset.current + d) * 100) / 100)
+  const shift = (to: number) => {
+    offset.current = to; byHand.current = true
+    const changed = { ...withOffset(original, karaoke, to), ...(karaoke ? {} : { synced: true, check: undefined }) }
+    // Tones learnt with the text in the wrong place are wrong too; small steps do no harm.
+    void saveSong(!karaoke && Math.abs(to - original.offset) > 0.25 ? forgetLearnt(changed) : changed)
+    setNote(`Tekst ${to >= 0 ? '+' : '−'}${Math.abs(to).toFixed(2)} s`)
   }
+  const startSync = () => {
+    const m = media.current
+    if (!m) return
+    setMenu(false); m.play()
+    setSync(Math.min(tracks[0].length - 1, lineAt(tracks[0], m.time() - offset.current) + 1))
+  }
+  const press = () => {
+    if (sync === null || !media.current) return
+    shift(offsetFrom(tracks[0][sync][0].t, media.current.time()))
+    setSync(null)
+  }
+  const other = (d: number) => setSync(l => l === null ? l : Math.max(0, Math.min(tracks[0].length - 1, l + d)))
   const openMenu = () => { media.current?.pause(); setMenu(true) }
   const goOn = () => { setMenu(false); media.current?.play() }
   const restart = () => { setMenu(false); setWaiting(true); setAttempt(a => a + 1) }
@@ -169,8 +201,15 @@ export function Stage({ song: original, karaoke: wanted = false, acts, mode, sho
   const onKey = useRef((_: KeyboardEvent) => {})
   onKey.current = (e: KeyboardEvent) => {
     // A focused button keeps its own space bar.
-    if (menu || (e.key === ' ' && (e.target as HTMLElement).closest('button'))) return
-    if (e.key === 'Escape' || e.key === ' ') openMenu()
+    if (menu || (e.key === ' ' && (e.target as HTMLElement).closest?.('button'))) return
+    if (sync !== null) {
+      if (e.key === ' ' || e.key === 't') press()
+      else if (e.key === 'Escape') setSync(null)
+      else if (e.key === 'ArrowUp') other(-1)
+      else if (e.key === 'ArrowDown') other(1)
+      else return
+    } else if (e.key === 't') startSync()
+    else if (e.key === 'Escape' || e.key === ' ') openMenu()
     else if (e.key === 's') skip()
     else if (e.key === 'ArrowLeft') nudge(-0.05)
     else if (e.key === 'ArrowRight') nudge(0.05)
@@ -194,7 +233,7 @@ export function Stage({ song: original, karaoke: wanted = false, acts, mode, sho
   ))
 
   return (
-    <main className={`stage ${idle && !waiting ? 'idle' : ''}`}>
+    <main className={`stage ${idle && !waiting && sync === null ? 'idle' : ''}`}>
       <h1 className="sr" tabIndex={-1}>{song.title} van {song.artist}</h1>
       <div className="stage-top">
         <div className="acts">{side(false)}</div>
@@ -210,14 +249,21 @@ export function Stage({ song: original, karaoke: wanted = false, acts, mode, sho
         {waiting && <button onClick={() => media.current?.play()}>Start video</button>}
         <button onClick={openMenu}><Icon name="pause" />Pauze</button>
         <button onClick={skip}><Icon name="skip" />Sla intro over</button>
+        <button onClick={startSync} title="Toets T">Zet tekst gelijk</button>
         <button onClick={() => nudge(-0.05)} title="Pijltje links">Tekst vroeger</button>
         <button onClick={() => nudge(0.05)} title="Pijltje rechts">Tekst later</button>
       </div>
+      {sync !== null && <div className="sync" role="region" aria-label="Tekst gelijkzetten">
+        <p>Druk op <kbd>spatie</kbd> zodra je <b>het eerste woord</b> hiervan hoort:</p>
+        <p className="sync-line" aria-live="polite">{tracks[0][sync].map(n => n.text).join('').trim()}</p>
+        <div className="row center"><button className="main big" onClick={press}>Nu!</button><button onClick={() => other(-1)}>Vorige regel</button><button onClick={() => other(1)}>Volgende regel</button><button onClick={() => setSync(null)}>Annuleer</button></div>
+        <p className="hint">Is deze regel al voorbij? Kies de volgende met ↓.</p>
+      </div>}
       {menu && !error && <Dialog label="Pauze" className="pause" onClose={goOn}>
         <h2>Pauze</h2><p>{song.title} · {song.artist}</p>
         <button className="main big" data-first onClick={goOn}><Icon name="play" />Verder zingen</button>
         <button className="big" onClick={restart}><Icon name="again" />Opnieuw beginnen</button>
-        <div className="shift"><span>Loopt de tekst niet gelijk?</span><div className="row center"><button onClick={() => nudge(-0.05)}>Vroeger</button><output>{offset.current.toFixed(2)} s</output><button onClick={() => nudge(0.05)}>Later</button></div></div>
+        <div className="shift"><span>Loopt de tekst niet gelijk?</span><div className="row center"><button onClick={() => nudge(-0.05)}>Vroeger</button><output>{offset.current.toFixed(2)} s</output><button onClick={() => nudge(0.05)}>Later</button></div><button className="main" onClick={startSync}>Zet gelijk met één druk</button></div>
         <button className="big" onClick={onQuit}><Icon name="close" />Stoppen</button>
       </Dialog>}
       {error && (

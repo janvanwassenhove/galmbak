@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest'
 import { MAX_SCORE, Singer, turnOf } from '../src/lib/engine'
 import { isoSeconds } from '../src/lib/youtubeSearch'
-import { alike, parseTitleLine, pickLyrics } from '../src/lib/auto'
+import { forgetLearnt, offsetFrom, retimeLines } from '../src/lib/sync'
+import { alike, bestFirst, parseTitleLine, pickLyrics } from '../src/lib/auto'
 import { demoSongs } from '../src/lib/demo'
 import { fitOf, parseLrc, rankLyrics, splitVideoTitle, syllables } from '../src/lib/lyrics'
 import { SmoothClock } from '../src/lib/media'
@@ -164,4 +165,30 @@ test('a karaoke version has its own music, shift and key, and leaves the origina
   const own = { ...song, karaoke: { source: { kind: 'file' as const, isVideo: false }, offset: 0 } }
   expect(asKaraoke(own).id).toBe('demo-jacob-k')
   expect(asKaraoke({ ...own, karaoke: { source: { kind: 'file' as const, isVideo: false, soft: true }, offset: 0 } }).id).toBe('demo-jacob')
+})
+
+test('one press puts the whole text in place', () => {
+  // The line should start at 10; somebody hears it at 13 and presses a moment later.
+  expect(offsetFrom(10, 13.12)).toBe(3)
+})
+
+test('lines can be timed one by one', () => {
+  const track = parseLrc('[00:10.00]een twee drie\n[00:20.00]vier vijf\n[00:30.00]zes')
+  const out = retimeLines(track, [11.12, 24.12])
+  expect(out.map(l => l[0].t)).toEqual([11, 24, 34].map(x => expect.closeTo(x, 5)))
+  expect(out[0].map(n => n.text)).toEqual(track[0].map(n => n.text))
+  const tight = retimeLines(track, [10.12, 10.62])
+  expect(tight[0].at(-1)!.t + tight[0].at(-1)!.d).toBeLessThan(10.5)
+})
+
+test('tones that were worked out go when the timing changes, sung ones stay', () => {
+  expect(forgetLearnt({ ...demoSongs[0], autoMelody: true }).tracks.flat(2).every(n => n.pitch === null)).toBe(true)
+  expect(forgetLearnt(demoSongs[0])).toBe(demoSongs[0])
+})
+
+test('picks the video that fits the lyrics best', () => {
+  const r = (videoId: string, length: number, album: boolean, sure = true) => ({ v: { videoId, title: '', length, album }, m: { hit: { id: 1, trackName: '', artistName: '', duration: 200 }, sure, why: '' } })
+  const all = [r('clip3', 203, false), r('unsure', 200, true, false), r('album', 201, true), r('clip0', 200, false)]
+  expect(bestFirst(all, false).map(x => x.v.videoId)).toEqual(['clip0', 'album', 'clip3', 'unsure'])
+  expect(bestFirst(all, true)[0].v.videoId).toBe('album')
 })

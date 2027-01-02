@@ -27,7 +27,7 @@ async function importFiles(files: File[]): Promise<{ songs: Song[]; failed: stri
   return { songs, failed }
 }
 
-export function AddSong({ onSaved, onImported, onBack }: { onSaved(s: Song, needsTiming: boolean): void; onImported(): void; onBack(): void }) {
+export function AddSong({ onSaved, onImported, onBack, onPrepare }: { onSaved(s: Song, needsTiming: boolean): void; onImported(): void; onBack(): void; onPrepare(): void }) {
   const [link, setLink] = useState(''), [artist, setArtist] = useState(''), [title, setTitle] = useState('')
   const [text, setText] = useState(''), [hits, setHits] = useState<LyricHit[] | null>(null)
   const [busy, setBusy] = useState(false), [msg, setMsg] = useState(''), [imported, setImported] = useState('')
@@ -108,7 +108,7 @@ export function AddSong({ onSaved, onImported, onBack }: { onSaved(s: Song, need
   return (
     <main className="narrow">
       <div className="head"><button className="quiet" onClick={onBack}><Icon name="back" />Terug</button><h1 tabIndex={-1}>Nummers toevoegen</h1></div>
-      <AutoAdd onSaved={onImported} onOpen={s => onSaved(s, false)} onManual={byHand} />
+      <AutoAdd onPrepare={onPrepare} onSaved={onImported} onOpen={s => onSaved(s, false)} onManual={byHand} />
       <details ref={manual}><summary>Liever zelf invullen</summary>
       <label>YouTube-link
         <input value={link} placeholder="https://www.youtube.com/watch?v=…" onChange={e => void changeLink(e.target.value)} />
